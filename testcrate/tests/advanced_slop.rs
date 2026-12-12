@@ -9,12 +9,16 @@ use core::{
     hash::{Hash, Hasher},
     num::{NonZeroU8, NonZeroU128, NonZeroUsize},
 };
+// these are only used by the randomized tests that are too slow for Miri
+#[cfg(not(miri))]
+use std::collections::HashSet;
 use std::{
     cmp::Ordering,
-    collections::{HashSet, hash_map::DefaultHasher},
+    collections::hash_map::DefaultHasher,
     panic::{AssertUnwindSafe, catch_unwind},
 };
 
+#[cfg(not(miri))]
 use star_rng::StarRng;
 use triple_arena::{
     Arena, ChainArena, DirectArena, InvalidationOption, InvalidationResult, Link, LinkInsertKind,
