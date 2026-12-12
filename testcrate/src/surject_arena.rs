@@ -23,7 +23,7 @@ use crate::{
 
 /// The length that the fuzz stays around. This is large enough that surjects
 /// commonly have several elements and that the canonicalizing operations have
-/// long permutations to work through
+/// long permutations to work through.
 pub const LIMIT: usize = 24;
 
 /// The element type of the fuzzed arena

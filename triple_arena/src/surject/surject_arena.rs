@@ -46,6 +46,9 @@ pub struct SurjectElement<P: Ptr, T> {
     pub p_shared: PtrNoGen<P>,
 }
 
+// TODO we might make `element_representative` more public as an explicit built
+// in capability
+
 /// Internal shared value for [SurjectArena]
 #[derive(Clone)]
 pub struct SurjectShared<P: Ptr, S> {

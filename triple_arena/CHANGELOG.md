@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.15.2] - 2026-12-11
+### Fixes
+- Fixed the `O(n^2)` expense in `SurjectArena::compress_with`. This is technically a breaking change but only to the `SurjectShared` utility struct.
+
 ## [0.15.1] - 2026-08-26
 This is just to guarantee `recasting` 0.2.3
 
