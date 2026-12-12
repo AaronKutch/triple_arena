@@ -37,8 +37,8 @@ fn fuzz_nonzero_inx_generic_stack() -> Result<(), StackedError> {
     pub const LIMIT: usize = 7;
 
     fn inner(meta: &mut Meta<nonzero_inx_generic_stack::Stats>) -> Result<(), StackedError> {
-        // I could get a custom allocator to make this deterministic, but I think one
-        // check is on non Miri arrays is good enough
+        // I could get a custom allocator to make this deterministic, but I
+        // think one check is on non Miri arrays is good enough
         let iters999 = if cfg!(miri) {
             None
         } else if cfg!(debug_assertions) {

@@ -1,4 +1,5 @@
 #![allow(clippy::type_complexity)]
+#![allow(clippy::needless_range_loop)]
 
 mod grid_process;
 mod render_grid;

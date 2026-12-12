@@ -229,8 +229,8 @@ fn link_formatting_errors() {
         let link = a.get_link_no_gen(p).unwrap();
         for alternate in [false, true] {
             for debug in [false, true] {
-                // walk the failure point outwards until the whole thing fits, so
-                // that every write in between gets to be the failing one
+                // walk the failure point outwards until the whole thing fits,
+                // so that every write in between gets to be the failing one
                 let mut first_ok = None;
                 for i in 0..16 {
                     let mut w = FailingWriter { remaining: i };
@@ -362,8 +362,8 @@ fn chain_arena_from_arena_and_clone_to_arena() {
         assert_eq!(plain[p], *t);
     }
 
-    // and going back through `from_arena` only succeeds if the interlinks of the
-    // source arena happen to be transitive
+    // and going back through `from_arena` only succeeds if the interlinks of
+    // the source arena happen to be transitive
     let mut arena = Arena::<Q0, LinkNoGen<Q0, u8>, StackBacking<8>>::new();
     for (_, link) in a.iter_link_no_gen() {
         arena.insert(LinkNoGen::new(link.prev_next(), link.t));
@@ -382,8 +382,8 @@ fn chain_arena_from_arena_and_clone_to_arena() {
 #[test]
 fn chain_arena_recast_values() {
     // `Recast for ChainArena` maps over the values and propagates the item that
-    // the recaster does not recognize, and the interlinks are left alone because
-    // they belong to the arena itself
+    // the recaster does not recognize, and the interlinks are left alone
+    // because they belong to the arena itself
     let mut recaster = Arena::<Q1, Q1, StackBacking<4>>::new();
     let old = recaster.insert(Q1::invalid());
     let new = recaster.insert(Q1::invalid());
@@ -480,7 +480,8 @@ fn chain_arena_check_invariants_detects_corruption() {
     assert_eq!(ChainArena::_check_invariants(&a), ERR);
 
     // a link whose interlinks point at itself has to be a single link cyclic
-    // chain, which falls out of the checks above landing back on the link itself
+    // chain, which falls out of the checks above landing back on the link
+    // itself
     let mut a = C8::new();
     a.insert(LinkInsertKind::SingleLinkCyclic, 0);
     assert_eq!(ChainArena::_check_invariants(&a), Ok(()));
@@ -523,9 +524,9 @@ fn chain_alloc_error() {
 
 #[test]
 fn chain_advancer_invalidation() {
-    // the advancer is documented to not support invalidating `Ptr`s of the chain
-    // during the loop, but it must still terminate and never produce an invalid
-    // `Ptr`
+    // the advancer is documented to not support invalidating `Ptr`s of the
+    // chain during the loop, but it must still terminate and never produce an
+    // invalid `Ptr`
     let (mut a, p_middle, _) = mixed_chains();
 
     // the link the advancer is about to move to is removed while going forwards
@@ -545,8 +546,8 @@ fn chain_advancer_invalidation() {
     a.remove(prev).allow().unwrap();
     assert_eq!(adv.advance(&a), None);
 
-    // the initial link is removed before the advancer switches directions, which
-    // is where it has to look the initial link up again
+    // the initial link is removed before the advancer switches directions,
+    // which is where it has to look the initial link up again
     let (mut a, p_middle, _) = mixed_chains();
     let mut adv = a.advancer_chain(p_middle).unwrap();
     assert_eq!(adv.advance(&a), Some(p_middle));
@@ -900,11 +901,11 @@ fn ord_check_invariants_detects_corruption() {
     let a = O8::new();
     assert_eq!(SimpleOrdArena::_check_invariants(&a), Ok(()));
 
-    // Three entries at the indexes 1, 2, 3 with the keys 1, 0, 2, which puts the
-    // root at index 1 with the leaves 2 and 3 as its subtree 0 and 1, and the
-    // chain in the order 2, 1, 3. Note that most of the corruptions below have to
-    // be at an index that the arena advancer reaches before it reaches an index
-    // that a different check would fire on.
+    // Three entries at the indexes 1, 2, 3 with the keys 1, 0, 2, which puts
+    // the root at index 1 with the leaves 2 and 3 as its subtree 0 and 1, and
+    // the chain in the order 2, 1, 3. Note that most of the corruptions below
+    // have to be at an index that the arena advancer reaches before it reaches
+    // an index that a different check would fire on.
     let build = || ord_of(&[(1, 0), (0, 0), (2, 0)]).0;
     let a = build();
     assert_eq!(SimpleOrdArena::_check_invariants(&a), Ok(()));
@@ -918,8 +919,8 @@ fn ord_check_invariants_detects_corruption() {
     assert_eq!(a.first().unwrap().inx(), q0_inx(2));
     assert_eq!(a.last().unwrap().inx(), q0_inx(3));
 
-    // the same three keys inserted in ascending order instead, which rotates the
-    // root onto index 2 so that a leaf is reached first
+    // the same three keys inserted in ascending order instead, which rotates
+    // the root onto index 2 so that a leaf is reached first
     let build_rotated = || ord_of(&[(0, 0), (1, 0), (2, 0)]).0;
     let a = build_rotated();
     assert_eq!(SimpleOrdArena::_check_invariants(&a), Ok(()));
@@ -933,9 +934,9 @@ fn ord_check_invariants_detects_corruption() {
         Err("root node has a back pointer")
     );
 
-    // `first` has to be the start of the chain. Note that the interlinks have to
-    // stay transitive or else the chain arena check would be the one to fire, so
-    // the chain is closed into a cycle instead.
+    // `first` has to be the start of the chain. Note that the interlinks have
+    // to stay transitive or else the chain arena check would be the one to
+    // fire, so the chain is closed into a cycle instead.
     let mut a = build();
     set_links(&mut a, 2, (Some(3), Some(1)));
     set_links(&mut a, 3, (Some(1), Some(2)));
@@ -977,7 +978,8 @@ fn ord_check_invariants_detects_corruption() {
         Err("multiple chains")
     );
 
-    // a back pointer has to point at an allocated slot that claims us as a child
+    // a back pointer has to point at an allocated slot that claims us as a
+    // child
     let mut a = build_rotated();
     set_node(&mut a, 1, |n| n.p_back = Some(q0_inx(7)));
     assert_eq!(SimpleOrdArena::_check_invariants(&a), Err("broken tree"));
@@ -1056,8 +1058,8 @@ fn ord_check_invariants_detects_corruption() {
         Err("leaf node is not rank 1")
     );
 
-    // the in-order traversal of the tree has to be the chain order, which none of
-    // the checks above can see
+    // the in-order traversal of the tree has to be the chain order, which none
+    // of the checks above can see
     let mut a = build();
     set_node(&mut a, 1, |n| {
         n.p_tree0 = Some(q0_inx(3));
@@ -1825,9 +1827,9 @@ fn random_surject(rng: &mut StarRng) -> Surj {
             a.remove_shared(p).allow().unwrap();
             ptrs.retain(|q| a.contains(*q));
         } else {
-            // this is the only thing that frees a shared value slot without also
-            // freeing an element slot, so it is what makes the two allocations
-            // drift apart
+            // this is the only thing that frees a shared value slot without
+            // also freeing an element slot, so it is what makes the two
+            // allocations drift apart
             let p0 = ptrs[rng.index(ptrs.len()).unwrap()];
             let p1 = ptrs[rng.index(ptrs.len()).unwrap()];
             let _ = a.union(p0, p1);
@@ -1864,8 +1866,9 @@ fn surject_compress_canonical() {
         // both backings are compressed down to exactly what is used
         assert_eq!(a.backing().0.len(), a.len());
         assert_eq!(a.backing().1.len(), a.len_shared());
-        // the elements are at `1..=len`, each surject occupies one contiguous run
-        // of them, and the shared indexes are `1..=len_shared` in that same order
+        // the elements are at `1..=len`, each surject occupies one contiguous
+        // run of them, and the shared indexes are `1..=len_shared` in that same
+        // order
         let mut expected_shared = 0usize;
         let mut prev_shared = 0usize;
         for (i, entry) in layout.iter().enumerate() {
@@ -2226,8 +2229,8 @@ fn surject_unwind() {
     assert_eq!(a.len_shared(), 0);
     SurjectArena::_check_invariants(&a).unwrap();
 
-    // REF(surject_clear_guard) `remove_shared` cannot rebuild the surject that a
-    // panicking element drop left behind, so it clears the whole arena
+    // REF(surject_clear_guard) `remove_shared` cannot rebuild the surject that
+    // a panicking element drop left behind, so it clears the whole arena
     let mut a = A::new();
     let p0 = a.insert_surject(PanicOn::new(10), PanicOn::new(100));
     a.insert(p0, PanicOn::armed(11));
@@ -2310,8 +2313,8 @@ fn surject_alloc_error() {
     // the index type runs out before the backing does, which is an allocation
     // error rather than a max capacity one
     let mut a = SurjectArena::<QSmall, (), (), StackBacking<512>>::new();
-    // one surject of the maximum number of elements, so that there is still room
-    // for another shared value and the element half is what fails
+    // one surject of the maximum number of elements, so that there is still
+    // room for another shared value and the element half is what fails
     let p0 = a.insert_surject((), ());
     for _ in 1..255 {
         a.insert(p0, ());

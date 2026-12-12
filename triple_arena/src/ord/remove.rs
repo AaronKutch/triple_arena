@@ -17,7 +17,8 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
         };
         // when removing a nonleaf node of the tree, its place in the tree is
         // replaced by a similar node, and if that node is nonleaf then it is
-        // replaced again. We reach a leaf node in 2 replacements in the worst case:
+        // replaced again. We reach a leaf node in 2 replacements in the worst
+        // case:
         //
         //                      -----...
         //                     /
@@ -40,8 +41,9 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
         //             /
         //            z (1)
         //
-        // `d` is replaced by `r`, then `r` is replaced by `z`, and we are left with the
-        // much simpler task of rebalancing from the exterior of the tree.
+        // `d` is replaced by `r`, then `r` is replaced by `z`, and we are left
+        // with the much simpler task of rebalancing from the exterior of the
+        // tree.
 
         // previous configuration of displaced node
         let (mut p_d, mut d_tree0, mut d_tree1, mut d_back, mut d_rank, mut d_prev, mut d_next) = (
@@ -59,8 +61,9 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
             InvalidationResult::Success((generation, link.t.t))
         };
         if self.a.is_empty() {
-            // last node to be removed, our invariants require that `self.a.is_empty` be
-            // checked to determine whether or not `self.first`, etc are valid.
+            // last node to be removed, our invariants require that
+            // `self.a.is_empty` be checked to determine whether or not
+            // `self.first`, etc are valid.
             return res;
         }
         let mut p1 = d_back;
@@ -69,19 +72,20 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
                 // pointer to replacement node
                 let p_r = if let Some(p_r) = d_prev {
                     if (d_rank == 2) && (d_tree0.is_none()) {
-                        // If we are on a displaced rank 2 node that has a `None`
-                        // `p_tree0`, look at `p_tree1` to avoid going up the tree.
-                        // Note that rank invariant 1 forces such a `p_tree1` to be a
-                        // rank 1 leaf, so this is always the last round of the loop.
+                        // If we are on a displaced rank 2 node that has a
+                        // `None` `p_tree0`, look at `p_tree1` to avoid going up
+                        // the tree. Note that rank invariant 1 forces such a
+                        // `p_tree1` to be a rank 1 leaf, so this is always the
+                        // last round of the loop.
                         d_next.unwrap()
                     } else {
                         p_r
                     }
                 } else {
-                    // If on the first `Link::prev` acquire we get a `None` (because we
-                    // are on the start), go only `Link::next`. The start has a `None`
-                    // `p_tree0`, so by the same rank argument this is also always the
-                    // last round.
+                    // If on the first `Link::prev` acquire we get a `None`
+                    // (because we are on the start), go only `Link::next`. The
+                    // start has a `None` `p_tree0`, so by the same rank
+                    // argument this is also always the last round.
                     d_next.unwrap()
                 };
                 let r = self.a.a.get_inx_mut_unwrap(p_r);
@@ -116,8 +120,8 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
                         r.p_tree0 = Some(d_tree0);
                         self.a.get_inx_mut_unwrap(d_tree0).p_back = Some(p_r);
                     } else {
-                        // in the case where the replacement node is a child of the displaced node,
-                        // we need to leave `p_tree0` as-is
+                        // in the case where the replacement node is a child of
+                        // the displaced node, we need to leave `p_tree0` as-is
                         use_p_d = true;
                     }
                 } else {
@@ -134,7 +138,8 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
                 } else {
                     r.p_tree1 = None;
                 }
-                // the replacement node becomes the displacement node for the next round
+                // the replacement node becomes the displacement node for the
+                // next round
                 p_d = p_r;
                 d_tree0 = buf.0;
                 d_tree1 = buf.1;
@@ -159,7 +164,8 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
         } else {
             n1.t.p_tree0 = None;
         }
-        // check if we are on the end of the chain to fix the first and last pointers
+        // check if we are on the end of the chain to fix the first and last
+        // pointers
         if n1.prev().is_none() {
             self.first = p1;
         }
@@ -196,8 +202,8 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
                 let rank_s0 = s0.rank;
 
                 if rank_s0.wrapping_add(2) == rank1 {
-                    // this is not just an optimization, the other branch would require `s0` to have
-                    // a rank difference of 1 with `n1`
+                    // this is not just an optimization, the other branch would
+                    // require `s0` to have a rank difference of 1 with `n1`
 
                     //    n1 (r+3)
                     //    /     \
@@ -261,8 +267,8 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
                     //   /        \
                     // n0 (r)  a (r,r+1)
 
-                    // note that this handles the special case where rank invariant 1 comes into
-                    // play
+                    // note that this handles the special case where rank
+                    // invariant 1 comes into play
 
                     //     n1 (3)
                     //    /      \

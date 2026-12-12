@@ -28,16 +28,16 @@ pub(crate) fn gen_svg<P: Ptr>(rg: &RenderGrid<P>) -> String {
     //<rect x="25" y="25" width="500" height="200" fill="none" stroke-width="4"
     //<rect stroke="pink" />
     //<circle cx="125" cy="125" r="75" fill="orange" />
-    //<polyline points="50,150 50,200 200,200 200,100" stroke="red" stroke-width="4"
-    //<polyline fill="none" />
+    //<polyline points="50,150 50,200 200,200 200,100" stroke="red"
+    //<polyline stroke-width="4" fill="none" />
     //<line x1="50" y1="50" x2="200" y2="200" stroke="blue" stroke-width="4" />
     //-->
 
     let mut s = String::new();
 
     // for debug
-    //s += &format!("<circle cx=\"{}\" cy=\"{}\" r=\"4\" fill=\"#f0f\"/>", tmp.0
-    // .0, tmp.0 .1);
+    //s += &format!("<circle cx=\"{}\" cy=\"{}\" r=\"4\" fill=\"#f0f\"/>",
+    // tmp.0 .0, tmp.0 .1);
 
     // background
     write!(

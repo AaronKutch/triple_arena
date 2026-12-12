@@ -18,9 +18,10 @@ use crate::{
 ///   capacity down to `self.len()`, but fails below that
 pub struct NonZeroInxLimitedVec<T> {
     v: NonZeroInxVec<T>,
-    // N.B. it happens that the current impl of `Vec` as of writing has the ability to exactly
-    // allocate with `reserve_exact` but this is not a guaranteed behavior into the future.
-    // `min(v.capacity(), max_capacity)` is used as the actual virtual capacity.
+    // N.B. it happens that the current impl of `Vec` as of writing has the
+    // ability to exactly allocate with `reserve_exact` but this is not a
+    // guaranteed behavior into the future. `min(v.capacity(), max_capacity)` is
+    // used as the actual virtual capacity.
     max_capacity: usize,
 }
 
@@ -29,8 +30,8 @@ impl<T> SetMaxCapacity for NonZeroInxLimitedVec<T> {
         if max_capacity < self.v.len() {
             Err(MaxCapacityReductionError)
         } else {
-            // `self.capacity` and insertion automatically follow this to enforce virtual
-            // capacity
+            // `self.capacity` and insertion automatically follow this to
+            // enforce virtual capacity
             self.max_capacity = max_capacity;
             Ok(())
         }

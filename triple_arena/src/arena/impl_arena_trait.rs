@@ -76,18 +76,18 @@ impl<P: Ptr, T, B: ArenaBacking> ArenaTrait<P, T> for Arena<P, T, B> {
     }
 
     fn reallocate_min_capacity(&mut self, min_capacity: usize) -> Result<(), ReallocationError> {
-        // so that capacity on the end is not used up by unallocated slots, and just fix
-        // up the freelist if this function was called under any circumstance, it is
-        // understood that it is a `O(n)` operation anyway.
+        // so that capacity on the end is not used up by unallocated slots, and
+        // just fix up the freelist if this function was called under any
+        // circumstance, it is understood that it is a `O(n)` operation anyway.
         self.canonicalize_freelist();
-        // using `max_index` because we are dealing with a plain `usize` and testing for
-        // linearity, this equivalently does the check that `P::Inx::try_from_usize`
-        // would succeed.
+        // using `max_index` because we are dealing with a plain `usize` and
+        // testing for linearity, this equivalently does the check that
+        // `P::Inx::try_from_usize` would succeed.
         if let Some(max) = P::Inx::max_index()
             && min_capacity > max.get()
         {
-            // this is not a max capacity concern (according to the `max_capacity` kind of
-            // maximum)
+            // this is not a max capacity concern (according to the
+            // `max_capacity` kind of maximum)
             return Err(ReallocationError::AllocError);
         }
         self.m.reallocate_min_capacity(min_capacity)
@@ -172,9 +172,9 @@ impl<P: Ptr, T, B: ArenaBacking> ArenaTrait<P, T> for Arena<P, T, B> {
     }
 
     fn clear(&mut self) -> InvalidationOption<()> {
-        // always do these steps to make sure the freelist is clear (make it canonical,
-        // may be logically empty but still have a messed up freelist)
-        // REF(zero_before_drop)
+        // always do these steps to make sure the freelist is clear (make it
+        // canonical, may be logically empty but still have a messed up
+        // freelist) REF(zero_before_drop)
         let res = if self.is_empty() {
             InvalidationOption::Success(())
         } else {
@@ -196,7 +196,8 @@ impl<P: Ptr, T, B: ArenaBacking> ArenaTrait<P, T> for Arena<P, T, B> {
             self.generation = P::Gen::two();
             InvalidationOption::Success(())
         } else {
-            // follow what `clear` does, and let the rest of the function canonicalize
+            // follow what `clear` does, and let the rest of the function
+            // canonicalize
             if self.is_empty() {
                 InvalidationOption::Success(())
             } else {
@@ -212,9 +213,9 @@ impl<P: Ptr, T, B: ArenaBacking> ArenaTrait<P, T> for Arena<P, T, B> {
             let Allocated(generation, t) = this.0.m.get_mut(j).unwrap() else {
                 continue;
             };
-            // REF(map_before_moving) For unwind safety, `map` is run while the entry is
-            // still in its old slot, and the generation update and movement only occur
-            // after `map` successfully completes.
+            // REF(map_before_moving) For unwind safety, `map` is run while the
+            // entry is still in its old slot, and the generation update and
+            // movement only occur after `map` successfully completes.
             let old_gen = *generation;
             map(
                 Ptr::_from_raw(from_checked_raw::<P>(j), old_gen),
@@ -233,8 +234,8 @@ impl<P: Ptr, T, B: ArenaBacking> ArenaTrait<P, T> for Arena<P, T, B> {
             }
             i = i.checked_add(1).unwrap();
         }
-        // avoid extra `O(n)` search in canonicalization since there are no free slots
-        // in the middle
+        // avoid extra `O(n)` search in canonicalization since there are no free
+        // slots in the middle
         this.cancel();
         self.remove_free_end_slots();
         // we were relying on the drop to fix this
@@ -305,11 +306,11 @@ impl<P: Ptr, T, B: ArenaBacking> ArenaCloneFromWith<P, T> for Arena<P, T, B> {
             self.m.clear();
             return Ok(());
         };
-        // REF(careful_index_checking) Be aware that `source` may not be linear and the
-        // `P`s coming from it can't be relied on. We have to check here because the
-        // `reallocate_min_capacity` may not be called to check for us, and `AllocError`
-        // is the correct error to returned based on the logic of standard
-        // `ArenaTrait::reallocate_min_capacity`.
+        // REF(careful_index_checking) Be aware that `source` may not be linear
+        // and the `P`s coming from it can't be relied on. We have to check here
+        // because the `reallocate_min_capacity` may not be called to check for
+        // us, and `AllocError` is the correct error to returned based on the
+        // logic of standard `ArenaTrait::reallocate_min_capacity`.
         let Some(raw_last) = P::Inx::try_into_usize(last.inx()) else {
             return Err(ReallocationError::AllocError);
         };
@@ -317,14 +318,14 @@ impl<P: Ptr, T, B: ArenaBacking> ArenaCloneFromWith<P, T> for Arena<P, T, B> {
             // max capacity is tested here
             self.reallocate_min_capacity(raw_last.get())?;
         }
-        // start modifying after the fallible points that we can reasonably deal with
-        // REF(zero_before_drop)
+        // start modifying after the fallible points that we can reasonably deal
+        // with REF(zero_before_drop)
         self.len = 0;
         self.freelist_root = None;
         self.generation = source.singular_generation().unwrap_or(P::Gen::two());
         self.m.clear();
-        // maintain invariants even with bad behavior, increment `len` at the right
-        // moment and always canonicalize the freelist after this point
+        // maintain invariants even with bad behavior, increment `len` at the
+        // right moment and always canonicalize the freelist after this point
         // REF(canonicalize_guard)
         let this = Canonicalize(self);
         let mut adv = source.advancer();
@@ -374,8 +375,8 @@ impl<P: Ptr, T, B: ArenaBacking> ArenaCloneFromWith<P, T> for Arena<P, T, B> {
 /// insertion.
 pub struct ArenaInsertEntry<'a, P: Ptr, T, B: ArenaBacking> {
     this: &'a mut Arena<P, T, B>,
-    // this either points to a free slot or to one past `this.m.len()` where an allocation can be
-    // pushed successfully
+    // this either points to a free slot or to one past `this.m.len()` where an
+    // allocation can be pushed successfully
     p: P,
 }
 
@@ -437,8 +438,8 @@ impl<P: Ptr, T, B: ArenaBacking> ArenaInsertTrait<P, T> for Arena<P, T, B> {
             self.len = self.len.wrapping_add(1);
             Ok(P::_from_raw(inx, generation))
         } else {
-            // see if capacity for slots remains, freelist remains unset if we push just
-            // one thing
+            // see if capacity for slots remains, freelist remains unset if we
+            // push just one thing
             let entry = self.m.entry_push_within_capacity()?;
             let raw_inx = entry.inx();
             if let Some(inx) = P::Inx::try_from_usize(raw_inx) {
@@ -462,8 +463,8 @@ impl<P: Ptr, T, B: ArenaBacking> ArenaInsertTrait<P, T> for Arena<P, T, B> {
                 p: Ptr::_from_raw(inx, generation),
             })
         } else if self.m.len() < self.m.capacity() {
-            // `push_within_capacity` would succeed, but check that the P::Inx conversion
-            // works
+            // `push_within_capacity` would succeed, but check that the P::Inx
+            // conversion works
             if let Some(inx) =
                 P::Inx::try_from_usize(NonZeroUsize::new(self.m.len().wrapping_add(1)).unwrap())
             {

@@ -165,8 +165,8 @@ impl<P: Ptr> Model<P> {
     /// Inserts `k` right after `k_target` in the chain of `k_target`
     pub fn insert(&mut self, k: Ck<()>, k_target: Ck<()>, p: P) {
         let target = *self.elements.get(k_target).unwrap();
-        // handle the single link cyclic chain case by writing through the map twice
-        // rather than through a stale copy
+        // handle the single link cyclic chain case by writing through the map
+        // twice rather than through a stale copy
         self.elements.get_mut(k_target).unwrap().next = k;
         self.elements.get_mut(target.next).unwrap().prev = k;
         self.elements.insert(k, TElem {
@@ -215,8 +215,8 @@ impl<P: Ptr> Model<P> {
         for k in self.chain(k1) {
             self.elements.get_mut(k).unwrap().s = s0;
         }
-        // `exchange_next` swaps the `next` endpoints of `k0` and `k1`, which joins
-        // the two cyclic chains into one
+        // `exchange_next` swaps the `next` endpoints of `k0` and `k1`, which
+        // joins the two cyclic chains into one
         let n0 = self.elements.get(k0).unwrap().next;
         let n1 = self.elements.get(k1).unwrap().next;
         self.elements.get_mut(k0).unwrap().next = n1;
@@ -499,7 +499,8 @@ fn try_insert_surject<P: Ptr, B: ArenaBacking>(
                 // REF(insertion_idempotency)
                 ensure_eq!(p, entry.ptr());
                 if how == How::Cancel {
-                    // the entry has no `Drop`, letting it go is the cancellation
+                    // the entry has no `Drop`, letting it go is the
+                    // cancellation
                     let _ = entry;
                     ensure_eq!(a.len(), len);
                     ensure_eq!(a.len_shared(), len_shared);
@@ -539,7 +540,8 @@ fn try_insert<P: Ptr, B: ArenaBacking>(
                 How::Reallocating => a.insert_reallocating(p_target, t),
                 How::Panicking => {
                     if !valid {
-                        // the panicking version is only ever given a valid target
+                        // the panicking version is only ever given a valid
+                        // target
                         drop(t);
                         return Ok(());
                     }
@@ -713,8 +715,8 @@ pub fn fuzz<P: Ptr, B: ArenaBacking>(
         ensure!(a.len_shared() <= a.capacity_shared());
         ensure!(a.len_shared() <= a.len());
         // nothing the fuzz does is allowed to leave the two max capacities
-        // disagreeing, because `reallocate_min_capacity` acts on both of them but
-        // only reports the element limit through `max_capacity`
+        // disagreeing, because `reallocate_min_capacity` acts on both of them
+        // but only reports the element limit through `max_capacity`
         ensure_eq!(a.max_capacity(), a.max_capacity_shared());
         if let Some(fixed_cap) = fixed_cap {
             ensure_eq!(a.capacity(), fixed_cap);
@@ -742,8 +744,8 @@ pub fn fuzz<P: Ptr, B: ArenaBacking>(
                     &mut b,
                     &mut b_capacity,
                     Some(&mut g),
-                    // handled separately because the generic predicate cannot see
-                    // the shared value side
+                    // handled separately because the generic predicate cannot
+                    // see the shared value side
                     None,
                     get_mut_rand,
                     ck,
@@ -790,8 +792,8 @@ pub fn fuzz<P: Ptr, B: ArenaBacking>(
                 b_capacity = a.capacity();
             }
             560..700 => {
-                // `remove_element`, `remove_element_inx`, `ArenaTrait::remove`, and
-                // `ArenaTrait::remove_inx`
+                // `remove_element`, `remove_element_inx`, `ArenaTrait::remove`,
+                // and `ArenaTrait::remove_inx`
                 let Some((k, e)) = b.elements.get_rand(rng) else {
                     let p = gen_invalid(rng, a);
                     ensure!(matches!(
@@ -939,8 +941,8 @@ pub fn fuzz<P: Ptr, B: ArenaBacking>(
                 ensure_eq!(count, b.len_shared());
             }
             815..830 => {
-                // the capacity operations that are specific to having two internal
-                // arenas
+                // the capacity operations that are specific to having two
+                // internal arenas
                 match rng.index_inclusive(2) {
                     0 => {
                         if let Some(set_max_capacity) = set_max_capacity {
@@ -951,7 +953,8 @@ pub fn fuzz<P: Ptr, B: ArenaBacking>(
                                     ensure_eq!(a.max_capacity_shared(), Some(next));
                                 }
                                 Err(MaxCapacityReductionError) => {
-                                    // the two limits are always left in agreement
+                                    // the two limits are always left in
+                                    // agreement
                                     ensure_eq!(a.max_capacity(), a.max_capacity_shared());
                                     ensure!(a.max_capacity().stack()? > next);
                                 }
@@ -992,7 +995,8 @@ pub fn fuzz<P: Ptr, B: ArenaBacking>(
                     ensure_eq!(o, g.invalidate());
                     b.remove_surject(k);
                 } else {
-                    // drain part of the surject and let the drop finish the rest
+                    // drain part of the surject and let the drop finish the
+                    // rest
                     let chain_from_k = b.chain(k);
                     let take = rng.index_inclusive(chain_from_k.len());
                     let mut drain = a.drain_surject(p).stack()?;
@@ -1095,12 +1099,13 @@ pub fn fuzz<P: Ptr, B: ArenaBacking>(
                 b_capacity = a.capacity();
             }
             960..1000 => {
-                // `transfer_canonical_reallocating` round trip through `a1`, with the
-                // recaster pattern from its documentation on the way out
+                // `transfer_canonical_reallocating` round trip through `a1`,
+                // with the recaster pattern from its documentation on the way
+                // out
                 let old_keys = keys(a);
                 let old: Vec<(Ck<()>, P)> = b.elements.iter().map(|(k, e)| (k, e.p)).collect();
-                // this is what makes the recaster a mapping keyed by every `Ptr` of
-                // the pre-transfer `a`, and it also exercises the
+                // this is what makes the recaster a mapping keyed by every
+                // `Ptr` of the pre-transfer `a`, and it also exercises the
                 // `CompactArenaTrait` impl of `SurjectArena` as a clone source
                 if recaster.clone_from_with(&*a, |_, _| P::invalid()).is_err() {
                     continue;
@@ -1132,7 +1137,8 @@ pub fn fuzz<P: Ptr, B: ArenaBacking>(
                 ensure_eq!(fwd.len(), old_keys.len());
                 ensure_eq!(shared_lens.len(), b.len_shared());
                 check_canonical_layout_1(&a1).stack()?;
-                // every old `Ptr` recasts onto the element that it was pointing at
+                // every old `Ptr` recasts onto the element that it was pointing
+                // at
                 for (k, p_old) in &old {
                     let mut p = *p_old;
                     ensure!(p.recast(&recaster).is_ok());
@@ -1156,17 +1162,19 @@ pub fn fuzz<P: Ptr, B: ArenaBacking>(
                 ensure_eq!(back, old_keys.len());
                 g.0 = next_gen1;
                 ensure_eq!(a.generation(), g.0);
-                // the model is rebuilt because the round trip made brand new `Cd`s
+                // the model is rebuilt because the round trip made brand new
+                // `Cd`s
                 rebuild_model(a, &mut b).stack()?;
                 check_canonical_layout(a).stack()?;
                 b_capacity = a.capacity();
             }
             1000..1015 => {
-                // `clone_from_with`, `clone_to_chain_arena`, and `clone_to_arena`
+                // `clone_from_with`, `clone_to_chain_arena`, and
+                // `clone_to_arena`
                 match rng.index_inclusive(2) {
                     0 => {
-                        // a full round trip through `a1`, which preserves every `Ptr`
-                        // and the whole surjection
+                        // a full round trip through `a1`, which preserves every
+                        // `Ptr` and the whole surjection
                         let mut lens = vec![];
                         if a1
                             .clone_from_with(
@@ -1228,10 +1236,11 @@ pub fn fuzz<P: Ptr, B: ArenaBacking>(
             1015..1024 => {
                 // reconstruct the arena from scratch, which also covers the
                 // separated and unified minimum capacity constructors
-                // the same request is used for both halves, because the backings
-                // with a max capacity set it from the request and the rest of the
-                // fuzz relies on the two max capacities agreeing. The asymmetric
-                // case is covered by `surject_separated_capacity` instead.
+                // the same request is used for both halves, because the
+                // backings with a max capacity set it from the request and the
+                // rest of the fuzz relies on the two max capacities agreeing.
+                // The asymmetric case is covered by
+                // `surject_separated_capacity` instead.
                 let min_capacity = rng.index_inclusive(test_limit);
                 if rng.next_bool() {
                     *a = SurjectArena::with_min_capacity_separated(min_capacity, min_capacity)

@@ -27,8 +27,8 @@ impl<P: Ptr, T, B: ArenaBacking> Advancer<Arena<P, T, B>> for PtrAdvancer<P> {
     fn advance(&mut self, collection: &Arena<P, T, B>) -> Option<Self::Item> {
         loop {
             let inx = self.inx?;
-            // If the `Ptr` is not linear then this will always return `None` and the
-            // advancer will be empty like it should
+            // If the `Ptr` is not linear then this will always return `None`
+            // and the advancer will be empty like it should
             let raw_inx = P::Inx::try_into_usize(inx)?;
             // update before other fallible points
             if self.rev {
@@ -84,15 +84,16 @@ impl<'a, P: Ptr, T, B: ArenaBacking> Iterator for IterMut<'a, P, T, B> {
     fn next(&mut self) -> Option<Self::Item> {
         loop {
             let inx = self.inx?;
-            // If the `Ptr` is not linear then this will always return `None` and the
-            // iterator will be empty like it should
+            // If the `Ptr` is not linear then this will always return `None`
+            // and the iterator will be empty like it should
             let p_inx = P::Inx::try_from_usize(inx)?;
             // before other fallible points
             self.inx = inx.checked_add(1);
             let allocation = self.arena.m.get_mut(inx)?;
             if let Allocated(g, t) = allocation {
                 let p = P::_from_raw(p_inx, *g);
-                // safety: subsequent calls to `next` will not access the same data
+                // safety: subsequent calls to `next` will not access the same
+                // data
                 return unsafe { Some((p, &mut *(t as *mut T))) };
             }
         }
@@ -117,8 +118,8 @@ impl<P: Ptr, T, B: ArenaBacking> Iterator for Drain<'_, P, T, B> {
 
     fn next(&mut self) -> Option<Self::Item> {
         let p = self.adv.advance(self.arena)?;
-        // for global generation arenas, just do this for simplicity and so that the
-        // invalidation is associated with a particular element
+        // for global generation arenas, just do this for simplicity and so that
+        // the invalidation is associated with a particular element
         Some(self.arena.remove(p).map(|t| (p, t)).unwrap())
     }
 }

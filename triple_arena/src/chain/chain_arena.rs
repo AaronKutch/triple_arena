@@ -187,9 +187,10 @@ impl<P: Ptr, T, B: ArenaBacking> ChainArena<P, T, B> {
     pub fn _check_interlinks(this: &Self) -> Result<(), &'static str> {
         let err = Err("interlink transitivity does not hold");
         for (p, link) in &this.a {
-            // Note: both directions have to be checked on every link even though that
-            // duplicates work, because we _must_ not rely on any kind of induction (any
-            // set of interlinks could be bad or misplaced at the same time).
+            // Note: both directions have to be checked on every link even
+            // though that duplicates work, because we _must_ not rely on any
+            // kind of induction (any set of interlinks could be bad or
+            // misplaced at the same time).
             if let Some(prev) = link.prev() {
                 if let Some((_, prev)) = this.a.get_inx(prev) {
                     if let Some(next) = prev.next() {
@@ -429,12 +430,13 @@ impl<P: Ptr, T, B: ArenaBacking> ChainArena<P, T, B> {
         self.clear().allow();
         self.set_generation(new_generation);
 
-        // using a normal advancer and inner canonically ordered drain_chain loop
-        // automatically gives us what we want
+        // using a normal advancer and inner canonically ordered drain_chain
+        // loop automatically gives us what we want
         let mut adv_outer = source.advancer();
         while let Some(q_start) = adv_outer.advance(source) {
             let (start, cyclic) = find_chain_start(source, q_start);
-            // key links of this chain that have been inserted into `self` so far
+            // key links of this chain that have been inserted into `self` so
+            // far
             let mut chain_first: Option<P::Inx> = None;
             let mut chain_prev: Option<P::Inx> = None;
             for o in source.drain_chain(start).unwrap() {
@@ -546,7 +548,8 @@ impl<P: Ptr, T, B: ArenaBacking> ChainArena<P, T, B> {
     /// freelist or entry length could be broken. The `LinkNoGen` interlinks
     /// must also not be modified, or else chain invariants could be broken.
     pub unsafe fn backing_mut(&mut self) -> &mut B::Stack<ArenaSlot<P, LinkNoGen<P, T>>> {
-        // Safety: called in `unsafe` function with same invariants and added invariants
+        // Safety: called in `unsafe` function with same invariants and added
+        // invariants
         unsafe { self.a.backing_mut() }
     }
 }

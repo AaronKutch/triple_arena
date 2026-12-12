@@ -33,8 +33,9 @@ impl<P: Ptr, T, B: ArenaBacking> Advancer<ChainArena<P, T, B>> for PtrAdvancer<P
 pub struct ChainPtrAdvancer<P: Ptr> {
     // the initial `Ptr` for checking if we are in a cycle
     init: P::Inx,
-    // we ultimately want this in order to provide the extra guarantee that a removal and insertion
-    // into the same spot can't cause the advancer to jump to an unrelated chain
+    // we ultimately want this in order to provide the extra guarantee that a
+    // removal and insertion into the same spot can't cause the advancer to jump
+    // to an unrelated chain
     ptr: Option<P::Inx>,
     // switch to going in the previous direction
     switch: bool,
@@ -59,8 +60,8 @@ impl<P: Ptr, T, B: ArenaBacking> Advancer<ChainArena<P, T, B>> for ChainPtrAdvan
                     } else {
                         self.ptr = None;
                     }
-                    // note how we also get to implicitly check the validity of the original
-                    // `self.ptr` without incurring extra lookups.
+                    // note how we also get to implicitly check the validity of
+                    // the original `self.ptr` without incurring extra lookups.
                     Some(Ptr::_from_raw(ptr, generation))
                 } else {
                     self.ptr = None;
@@ -76,8 +77,8 @@ impl<P: Ptr, T, B: ArenaBacking> Advancer<ChainArena<P, T, B>> for ChainPtrAdvan
                     }
                 } else {
                     self.switch = true;
-                    // `init` was done on first iteration, we need to immediately use the
-                    // previous node to `init`
+                    // `init` was done on first iteration, we need to
+                    // immediately use the previous node to `init`
                     if let Some((_, link)) = collection.a.get_inx(self.init) {
                         self.ptr = link.prev();
                     } else {
@@ -109,9 +110,9 @@ impl<P: Ptr, T, B: ArenaBacking> Advancer<ChainArena<P, T, B>> for ChainPtrAdvan
 /// this iterator is dropped.
 pub struct ChainDrain<'a, P: Ptr, T, B: ArenaBacking> {
     arena: &'a mut ChainArena<P, T, B>,
-    // the `prev` interlink that the chain was started at, which is where we resume from
-    // after running out of links in the `next` direction, and which also tells us when a
-    // cyclic chain has come all the way back around
+    // the `prev` interlink that the chain was started at, which is where we
+    // resume from after running out of links in the `next` direction, and which
+    // also tells us when a cyclic chain has come all the way back around
     prev_init: Option<P::Inx>,
     target: Option<P::Inx>,
     // switch to going in the previous direction
@@ -123,13 +124,13 @@ impl<'a, P: Ptr, T, B: ArenaBacking> Iterator for ChainDrain<'a, P, T, B> {
 
     fn next(&mut self) -> Option<Self::Item> {
         let p = self.target?;
-        // TODO when we get the ability to enforce !Forget, optimize so that we don't
-        // need to deal with interlinks
+        // TODO when we get the ability to enforce !Forget, optimize so that we
+        // don't need to deal with interlinks
         let ((generation, link), o) = self.arena.remove_inx_link_no_gen(p).unwrap().overflowing();
 
         // REF(chain_drain_ordering) locate the next target first. This mirrors
-        // `ChainPtrAdvancer` exactly so that the two produce the same ordering, which
-        // `transfer_canonical_reallocating` relies on.
+        // `ChainPtrAdvancer` exactly so that the two produce the same ordering,
+        // which `transfer_canonical_reallocating` relies on.
         self.target = if self.go_prev {
             link.prev()
         } else if Some(p) == self.prev_init {
@@ -192,10 +193,10 @@ impl<P: Ptr, T, B: ArenaBacking> ChainArena<P, T, B> {
         }
     }
 
-    // I would add a mutable ordered iterator but it is not possible to make that
-    // sound currently (we would have to rely on `P` conversions unlike the
-    // unordered iterator which can rely on directly accessing the internal stack
-    // which has strong requirements).
+    // I would add a mutable ordered iterator but it is not possible to make
+    // that sound currently (we would have to rely on `P` conversions unlike the
+    // unordered iterator which can rely on directly accessing the internal
+    // stack which has strong requirements).
 
     pub(crate) fn internal_drain_chain(&mut self, p_init: P) -> Option<ChainDrain<'_, P, T, B>> {
         if !self.contains(p_init) {
@@ -265,8 +266,8 @@ impl<P: Ptr, T, B: ArenaBacking> IntoIterator for ChainArena<P, T, B> {
 
 impl<P: Ptr, I, T: Recast<I>, B: ArenaBacking> Recast<I> for ChainArena<P, T, B> {
     fn recast<R: Recaster<Item = I>>(&mut self, recaster: &R) -> Result<(), <R as Recaster>::Item> {
-        // note that the interlinks are not recast, they are internal to this arena and
-        // are always maintained by it
+        // note that the interlinks are not recast, they are internal to this
+        // arena and are always maintained by it
         for val in self.vals_mut() {
             val.recast(recaster)?;
         }

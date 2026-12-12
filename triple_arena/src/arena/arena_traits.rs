@@ -254,9 +254,10 @@ pub trait ArenaTrait<P: Ptr, T>: Sized {
     {
         let mut adv = self.advancer();
         from_fn(move || {
-            // we would otherwise need to handle invalidation in the middle of advancing,
-            // but we are borrowing `self` and `advance` is supposed to return a
-            // guaranteed valid `Ptr` that is good if we immediately use it here
+            // we would otherwise need to handle invalidation in the middle of
+            // advancing, but we are borrowing `self` and `advance` is supposed
+            // to return a guaranteed valid `Ptr` that is good if we immediately
+            // use it here
             adv.advance(self).and_then(|p| self.get(p))
         })
     }
@@ -474,10 +475,11 @@ pub trait ArenaTrait<P: Ptr, T>: Sized {
 /// Additional methods for arenas that can return independent mutable values in
 /// parallel safely
 pub trait DisjointableArenaTrait<P: Ptr, T>: ArenaTrait<P, T> {
-    // I'd rather just reuse `GetDisjointMutError`, there are necessarily so many
-    // specific cases from `P` overtruncation to unallocated vs out-of-bounds in the
-    // underlying stack anyways that wouldn't be general to split up, we would end
-    // up having a isomorphic enum with essentially the same useful semantics.
+    // I'd rather just reuse `GetDisjointMutError`, there are necessarily so
+    // many specific cases from `P` overtruncation to unallocated vs
+    // out-of-bounds in the underlying stack anyways that wouldn't be general to
+    // split up, we would end up having a isomorphic enum with essentially the
+    // same useful semantics.
 
     /// Returns mutable references to many elements at once, in order according
     /// to the `indices` passed in. Returns an error if any `Ptr`s are invalid
@@ -491,9 +493,10 @@ pub trait DisjointableArenaTrait<P: Ptr, T>: ArenaTrait<P, T> {
         &mut self,
         indices: [P; N],
     ) -> Result<[&mut T; N], GetDisjointMutError> {
-        // check generations before `IndexOutOfBounds` could be returned, because it
-        // would be normal to have an invalidated `Ptr` collide with a newer `Ptr` by
-        // index, when the `Ptr`s were actually completely logically independent
+        // check generations before `IndexOutOfBounds` could be returned,
+        // because it would be normal to have an invalidated `Ptr` collide with
+        // a newer `Ptr` by index, when the `Ptr`s were actually completely
+        // logically independent
         for p in indices {
             if !self.contains(p) {
                 return Err(GetDisjointMutError::IndexOutOfBounds);
@@ -548,17 +551,18 @@ pub trait CompactArenaTrait<P: Ptr, T>: ArenaTrait<P, T> {}
 /// A type implementing this can have a fully generic mapping clone operation
 /// from another type implementing [CompactArenaTrait].
 pub trait ArenaCloneFromWith<P: Ptr, T> {
-    // `clone_from_with_within_capacity() -> Option<()>` is getting ridiculous and
-    // the fallible return is only for if it was called in a trivially checkable
-    // state, just make this one reallocating with a condition that it will never
-    // reallocate if there is enough capacity. Also we break with old requirements
-    // and always canonicalize the freelist and check for the last actually
-    // allocated slot in `source`, this solves certain double buffering exponential
-    // growth problems that early versions of `triple_arena` ran into.
+    // `clone_from_with_within_capacity() -> Option<()>` is getting ridiculous
+    // and the fallible return is only for if it was called in a trivially
+    // checkable state, just make this one reallocating with a condition that it
+    // will never reallocate if there is enough capacity. Also we break with old
+    // requirements and always canonicalize the freelist and check for the last
+    // actually allocated slot in `source`, this solves certain double buffering
+    // exponential growth problems that early versions of `triple_arena` ran
+    // into.
 
-    // This function is fundamentally problematic in some scenarios, we have put it
-    // on its own trait and restrict the source to require `CompactArenaTrait`.
-    // Wrappers can be used where needed.
+    // This function is fundamentally problematic in some scenarios, we have put
+    // it on its own trait and restrict the source to require
+    // `CompactArenaTrait`. Wrappers can be used where needed.
 
     /// Overwrites `self` with a clone of `source` (dropping all preexisting `T`
     /// and overwriting the singular generation counter, if any, with
@@ -591,8 +595,8 @@ pub(crate) fn handle_reallocation<P: Ptr, T, A: ArenaTrait<P, T>>(
     if this.len() == this.capacity() {
         // REF(better_reallocation)
 
-        // Follow `RawVec`. The internal slots are larger than `size_of::<T>()`, but
-        // this is only a heuristic starting size.
+        // Follow `RawVec`. The internal slots are larger than `size_of::<T>()`,
+        // but this is only a heuristic starting size.
         let mut next = if this.capacity() == 0 {
             if size_of::<T>() <= 1024 { 4 } else { 1 }
         } else {
@@ -647,8 +651,8 @@ pub trait ArenaInsertTrait<P: Ptr, T>: ArenaTrait<P, T> {
     /// using up [max_capacity](ArenaTrait::max_capacity).
     fn insert_reallocating(&mut self, t: T) -> Result<P, ReallocationError> {
         handle_reallocation(self)?;
-        // an error shouldn't happen, but if it does it is logically the allocator's
-        // fault
+        // an error shouldn't happen, but if it does it is logically the
+        // allocator's fault
         self.insert_within_capacity(t)
             .map_err(|NotWithinCapacityError| ReallocationError::AllocError)
     }

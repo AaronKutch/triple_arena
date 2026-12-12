@@ -157,8 +157,9 @@ impl<T> InvalidationResult<T> {
 /// range without either excluding the maximum value or overflowing. Produced by
 /// [nzusize_iter].
 pub struct NonZeroUsizeIterator {
-    // invariant: if `end_inclusive.is_some()`, `start <= end_inclusive.get()` must be true, and
-    // the range yet to be yielded is exactly `start..=end_inclusive`
+    // invariant: if `end_inclusive.is_some()`, `start <= end_inclusive.get()`
+    // must be true, and the range yet to be yielded is exactly
+    // `start..=end_inclusive`
     start: NonZeroUsize,
     end_inclusive: Option<NonZeroUsize>,
 }
@@ -172,9 +173,9 @@ impl Iterator for NonZeroUsizeIterator {
             let res = self.start;
             if res == end_inclusive {
                 // The range is now empty. Note that we must detect this before
-                // incrementing rather than after, because `end_inclusive` can be
-                // the maximum value, in which case incrementing `start` would
-                // wrap into zero.
+                // incrementing rather than after, because `end_inclusive` can
+                // be the maximum value, in which case incrementing `start`
+                // would wrap into zero.
                 self.end_inclusive = None;
             } else {
                 // `res < end_inclusive` here, so this cannot wrap into zero

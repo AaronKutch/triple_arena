@@ -138,7 +138,8 @@ pub fn common_compact_fuzz_step250<
         0..15 => {
             // set_max_capacity
 
-            // except for changes, the invariants are checked at the beginning of the loop
+            // except for changes, the invariants are checked at the beginning
+            // of the loop
             if let Some(set_max_capacity) = &mut set_max_capacity {
                 let before = a.capacity();
                 let max_before = a.max_capacity().stack()?;
@@ -166,9 +167,9 @@ pub fn common_compact_fuzz_step250<
                             true
                         };
                         if succeeds {
-                            // the only type currently that implements `set_max_capacity`
-                            // currently follows the tight `next
-                            // >= a.next()` bound
+                            // the only type currently that implements
+                            // `set_max_capacity` currently follows the tight
+                            // `next >= a.next()` bound
                             ensure_eq!((*set_max_capacity)(a, next), Ok(()));
                             ensure!(a.capacity() < before);
                             *b_capacity = a.capacity();
@@ -210,8 +211,8 @@ pub fn common_compact_fuzz_step250<
                     a.reallocate_min_capacity(max_capacity + 1),
                     Err(ReallocationError::BeyondMaxCapacity)
                 );
-                // can be both because of the max index limit, which should take priority even
-                // if a `BeyondMaxCapacity` could also fire
+                // can be both because of the max index limit, which should take
+                // priority even if a `BeyondMaxCapacity` could also fire
                 ensure!(a.reallocate_min_capacity(usize::MAX).is_err());
             } else {
                 // could succeed for ZSTs
@@ -524,7 +525,8 @@ pub fn fuzz<
 
         meta.i = i;
         meta.op_inx = rng.index_inclusive(1023);
-        // note: pushes and pops are balanced except for clears which we make rare
+        // note: pushes and pops are balanced except for clears which we make
+        // rare
         match meta.op_inx {
             0..250 => common_compact_fuzz_step250(
                 rng,
@@ -750,7 +752,8 @@ pub fn fuzz<
                     // the capacity is not affected either
                     ensure_eq!(a.capacity(), cap);
                 } else if !max_reached && len < stats.test_limit {
-                    // `len == cap` here, so an entry can only be produced by growing
+                    // `len == cap` here, so an entry can only be produced by
+                    // growing
                     let Ok(entry) = a.entry_insert_reallocating() else {
                         bail!("expected the capacity to be able to grow")
                     };
@@ -878,8 +881,9 @@ pub fn fuzz<
                     );
                 }
             }
-            // these are mainly tested in `multi_arena`, but we want them here to test if
-            // `self.m.len()` and `self.m.capacity()` detachments cause issues
+            // these are mainly tested in `multi_arena`, but we want them here
+            // to test if `self.m.len()` and `self.m.capacity()` detachments
+            // cause issues
             1017 => {
                 // clone_from_with part 0
 
@@ -901,8 +905,8 @@ pub fn fuzz<
             1018 => {
                 // clone_from_with part 1
 
-                // `a1` was unlimited, `a` can be limited and grow capacity and run into
-                // changed limits
+                // `a1` was unlimited, `a` can be limited and grow capacity and
+                // run into changed limits
 
                 if rng.next_bool() {
                     // add a high `Ptr` for fixed capacity cases to deal
@@ -1041,8 +1045,8 @@ pub fn fuzz<
             1023 => {
                 // with_min_capacity and the `Drop` impl
                 b.clear();
-                // note that we bypass max capacity limits since they are set to begin with in
-                // some cases from this function
+                // note that we bypass max capacity limits since they are set to
+                // begin with in some cases from this function
 
                 // could succeed for ZSTs
                 ensure_eq!(
@@ -1144,15 +1148,15 @@ pub fn fuzz_multi_arena<P: Ptr>(
         fuzz_multi_arena_step(rng, &mut a1, &mut g1, &mut b1, cd_gen1).stack()?;
         max_len = max(max_len, a0.len());
         match rng.index_inclusive(1023) {
-            // do no major operations most of the time, rack up some random insertions and removals
-            // in `inner`
+            // do no major operations most of the time, rack up some random
+            // insertions and removals in `inner`
             0..800 => (),
             800..850 => {
                 let mut i = 0;
                 let mut list = vec![];
                 let len = b1.len();
-                // don't set to just anything, don't want to cause the fuzzer to never hit
-                // overflow
+                // don't set to just anything, don't want to cause the fuzzer to
+                // never hit overflow
                 let transfer_generation = P::Gen::generational_inc(a1.generation()).0;
                 b0.clear();
                 a0.transfer_reallocating(transfer_generation, &mut a1, |q, o, p| {
@@ -1177,8 +1181,8 @@ pub fn fuzz_multi_arena<P: Ptr>(
                 let mut i = 0;
                 let mut list = vec![];
                 let len = b0.len();
-                // don't set to just anything, don't want to cause the fuzzer to never hit
-                // overflow
+                // don't set to just anything, don't want to cause the fuzzer to
+                // never hit overflow
                 let transfer_generation = P::Gen::generational_inc(a0.generation()).0;
                 b1.clear();
                 a1.transfer_reallocating(transfer_generation, &mut a0, |q, o, p| {

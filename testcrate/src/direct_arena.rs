@@ -129,11 +129,11 @@ pub fn fuzz<
     // reference
     let mut b = CkMap::<(), P>::new();
     let mut b_capacity = a.capacity();
-    // There is no singular generation, so this stands in for whatever the caller is
-    // using as a source of generations, which is the generation of a followed arena
-    // in the main use case but can be anything. It is advanced on every insertion
-    // only so that reusing an internal slot does not revive the `Ptr`s of whatever
-    // was there before.
+    // There is no singular generation, so this stands in for whatever the
+    // caller is using as a source of generations, which is the generation of a
+    // followed arena in the main use case but can be anything. It is advanced
+    // on every insertion only so that reusing an internal slot does not revive
+    // the `Ptr`s of whatever was there before.
     let mut g = TestGen::<P>(PtrGen::two());
 
     // set and used by the clone_from and transfer sections
@@ -158,14 +158,15 @@ pub fn fuzz<
         if let Some(max_capacity) = a.max_capacity() {
             ensure!(a.capacity() <= max_capacity);
         }
-        // currently I don't know of any direct insertion arena that would have this
+        // currently I don't know of any direct insertion arena that would have
+        // this
         ensure!(a.singular_generation().is_none());
         check_invariants(a).stack()?;
 
         meta.i = i;
         meta.op_inx = rng.index_inclusive(1023);
-        // note: insertions and removals are balanced except for clears which we make
-        // rare
+        // note: insertions and removals are balanced except for clears which we
+        // make rare
         match meta.op_inx {
             0..250 => common_compact_fuzz_step250(
                 rng,
@@ -182,19 +183,19 @@ pub fn fuzz<
             .stack()?,
             250..300 => {
                 // `direct_insert_within_capacity` at an arbitrary index in
-                // `1..=(capacity + 1)`. Every index within the capacity is a valid
-                // target regardless of whether the backing has reached it yet, so this
-                // reaches all of the outcomes: a slot beyond `m.len()`, a free slot in
-                // the middle, a slot that already has an element, and an index outside
-                // of the capacity.
+                // `1..=(capacity + 1)`. Every index within the capacity is a
+                // valid target regardless of whether the backing has reached it
+                // yet, so this reaches all of the outcomes: a slot beyond
+                // `m.len()`, a free slot in the middle, a slot that already has
+                // an element, and an index outside of the capacity.
                 let raw = NonZeroUsize::new(rng.index_inclusive(a.capacity()) + 1).unwrap();
                 let inx = PtrInx::try_from_usize(raw).stack()?;
                 try_direct_insert(a, &mut b, cd_gen, P::_from_raw(inx, g.0), false).stack()?;
                 g.invalidate();
             }
             300..450 => {
-                // the same but always at a free index, which is what actually drives the
-                // arena towards being full
+                // the same but always at a free index, which is what actually
+                // drives the arena towards being full
                 if let Some(raw) = rand_free_inx(rng, a) {
                     let inx = PtrInx::try_from_usize(raw).stack()?;
                     try_direct_insert(a, &mut b, cd_gen, P::_from_raw(inx, g.0), false).stack()?;
@@ -217,9 +218,9 @@ pub fn fuzz<
                 }
             }
             450..475 => {
-                // the same with `Ptr`s that are invalid in the normal sense. Only the
-                // index decides the outcome, and whatever generation comes along with it
-                // is accepted as the new one.
+                // the same with `Ptr`s that are invalid in the normal sense.
+                // Only the index decides the outcome, and whatever generation
+                // comes along with it is accepted as the new one.
                 let p = gen_invalid(rng, a);
                 try_direct_insert(a, &mut b, cd_gen, p, false).stack()?;
             }
@@ -337,7 +338,8 @@ pub fn fuzz<
             1015 => {
                 // compress
 
-                // the generations are always preserved and there is never overflow
+                // the generations are always preserved and there is never
+                // overflow
                 ensure!(!a.compress(rng.next_bool()).is_overflow());
                 b.clear();
                 for (p, t) in a.iter() {
@@ -383,8 +385,9 @@ pub fn fuzz<
                     );
                 }
             }
-            // these are mainly tested in `multi_direct_arena`, but we want them here to test if
-            // `self.m.len()` and `self.m.capacity()` detachments cause issues
+            // these are mainly tested in `multi_direct_arena`, but we want them
+            // here to test if `self.m.len()` and `self.m.capacity()`
+            // detachments cause issues
             1017 => {
                 // clone_from_with part 0
 
@@ -406,8 +409,8 @@ pub fn fuzz<
             1018 => {
                 // clone_from_with part 1
 
-                // `a1` was unlimited, `a` can be limited and grow capacity and run into
-                // changed limits
+                // `a1` was unlimited, `a` can be limited and grow capacity and
+                // run into changed limits
 
                 if rng.next_bool() {
                     // add a high `Ptr` for fixed capacity cases to deal with
@@ -519,7 +522,8 @@ pub fn fuzz<
                     ensure_eq!(a.len(), a1_len);
                     ensure_eq!(a.max_capacity(), max_before);
                     ensure!(a.capacity() >= before);
-                    // the entries are canonically compressed with the new generation
+                    // the entries are canonically compressed with the new
+                    // generation
                     for (i, (p, _)) in a.iter().enumerate() {
                         ensure_eq!(
                             PtrInx::try_into_usize(p.inx()).stack()?.get(),
@@ -551,8 +555,8 @@ pub fn fuzz<
             1023 => {
                 // with_min_capacity and the `Drop` impl
                 b.clear();
-                // note that we bypass max capacity limits since they are set to begin with in
-                // some cases from this function
+                // note that we bypass max capacity limits since they are set to
+                // begin with in some cases from this function
 
                 // could succeed for ZSTs
                 ensure_eq!(
@@ -611,9 +615,9 @@ pub fn fuzz_multi_direct_arena_step<D: Copy + Default, P: Ptr>(
     if !cfg!(miri) {
         DirectArena::_check_invariants(a).unwrap();
     }
-    // insertions have to be weighted more than removals, because unlike the base
-    // arena there is no freelist to steer them to a free slot and a good fraction
-    // of them land on an existing element and do nothing
+    // insertions have to be weighted more than removals, because unlike the
+    // base arena there is no freelist to steer them to a free slot and a good
+    // fraction of them land on an existing element and do nothing
     match rng.index_inclusive(127) {
         0..96 => {
             // direct insertion at an arbitrary index
@@ -676,15 +680,16 @@ pub fn fuzz_multi_direct_arena<P: Ptr>(
         fuzz_multi_direct_arena_step(rng, &mut a1, &mut g1, &mut b1, cd_gen1).stack()?;
         max_len = max(max_len, a0.len());
         match rng.index_inclusive(1023) {
-            // do no major operations most of the time, rack up some random insertions and removals
-            // in `inner`
+            // do no major operations most of the time, rack up some random
+            // insertions and removals in `inner`
             0..800 => (),
             800..850 => {
                 let mut i = 0;
                 let mut list = vec![];
                 let len = b1.len();
-                // don't set to just anything, a `DirectArena` cannot advance a generation
-                // on its own and we want the reuse of internal slots to keep being caught
+                // don't set to just anything, a `DirectArena` cannot advance a
+                // generation on its own and we want the reuse of internal slots
+                // to keep being caught
                 let transfer_generation = PtrGen::generational_inc(g0.0).0;
                 b0.clear();
                 a0.transfer_reallocating(transfer_generation, &mut a1, |q, o, p| {
@@ -747,8 +752,8 @@ pub fn fuzz_multi_direct_arena<P: Ptr>(
                     ensure!(a0.contains(p));
                 }
                 ensure_canonical_len(&a0).stack()?;
-                // the per slot generations were cloned over, so continue on from what
-                // the source was using
+                // the per slot generations were cloned over, so continue on
+                // from what the source was using
                 g0.0 = g1.0;
                 g0.invalidate();
             }

@@ -19,7 +19,8 @@ use crate::{
 /// [capacity](NonZeroInxGenericStack::capacity) and
 /// [max_capacity](NonZeroInxGenericStack::max_capacity) are always `LIMIT`.
 pub struct NonZeroInxArray<T, const LIMIT: usize> {
-    // in actual layout with this potentially long array it is preferred for this to come first
+    // in actual layout with this potentially long array it is preferred for
+    // this to come first
     len: usize,
     array: [MaybeUninit<T>; LIMIT],
 }
@@ -42,7 +43,8 @@ impl<'a, T, const LIMIT: usize> NonZeroInxGenericStackPushEntryTrait<'a, T>
 {
     fn inx(&self) -> NonZeroUsize {
         // note this assumes that `push` is the only other mutable function
-        // Safety: overflow from pushing was checked for before creating the entry
+        // Safety: overflow from pushing was checked for before creating the
+        // entry
         unsafe { NonZeroUsize::new_unchecked(self.this.len.wrapping_add(1)) }
     }
 
@@ -142,8 +144,8 @@ unsafe impl<T, const LIMIT: usize> NonZeroInxGenericStack<T> for NonZeroInxArray
 
     fn pop(&mut self) -> Option<T> {
         self.len = self.len.checked_sub(1)?;
-        // Safety: we initialized the entry at what is now `self.len`, and we return it
-        // without running drop code
+        // Safety: we initialized the entry at what is now `self.len`, and we
+        // return it without running drop code
         unsafe {
             Some(
                 mem::replace(
@@ -156,15 +158,15 @@ unsafe impl<T, const LIMIT: usize> NonZeroInxGenericStack<T> for NonZeroInxArray
     }
 
     fn clear(&mut self) {
-        // REF(zero_before_drop) N.B. the length must be set to zero before any drop
-        // code is run. Unwinding `T::drop` can be recovered and elements could be
-        // double dropped. In higher levels with their own length fields, they should
-        // follow by setting length and other revelant fields to the clear state before
-        // calling this.
+        // REF(zero_before_drop) N.B. the length must be set to zero before any
+        // drop code is run. Unwinding `T::drop` can be recovered and elements
+        // could be double dropped. In higher levels with their own length
+        // fields, they should follow by setting length and other revelant
+        // fields to the clear state before calling this.
         let len = mem::replace(&mut self.len, 0);
-        // Safety: everything up to `len` was initialized, and is dropped exactly once.
-        // `drop_in_place` on a slice keeps dropping the remaining elements if
-        // one of the drops panics, so they are not leaked either.
+        // Safety: everything up to `len` was initialized, and is dropped
+        // exactly once. `drop_in_place` on a slice keeps dropping the remaining
+        // elements if one of the drops panics, so they are not leaked either.
         unsafe {
             let to_drop: *mut [T] =
                 self.array.get_unchecked_mut(..len) as *mut [MaybeUninit<T>] as *mut [T];

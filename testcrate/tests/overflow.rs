@@ -37,8 +37,8 @@ fn ptr_inx_no_truncate() {
     assert!(a.invalidate(p).is_invalid());
     assert!(a.remove(p).is_invalid());
     assert!(a.remove_inx(inx).is_invalid());
-    // an advancer starting from such an index is empty in both directions instead
-    // of wrapping around to a valid one
+    // an advancer starting from such an index is empty in both directions
+    // instead of wrapping around to a valid one
     let mut adv = a.advancer_inx(inx, false);
     assert!(adv.advance(&a).is_none());
     let mut adv = a.advancer_inx(inx, true);
@@ -73,8 +73,8 @@ fn direct_ptr_inx_no_truncate() {
         a.direct_insert_within_capacity(p).map(|_| ()),
         Err(DirectInsertionError::NotWithinCapacity)
     );
-    // an advancer starting from such an index is empty in both directions instead
-    // of wrapping around to a valid one
+    // an advancer starting from such an index is empty in both directions
+    // instead of wrapping around to a valid one
     let mut adv = a.advancer_inx(inx, false);
     assert!(adv.advance(&a).is_none());
     let mut adv = a.advancer_inx(inx, true);
@@ -228,7 +228,8 @@ fn iter_mut_cap() {
     for _ in 0..255 {
         v.push(a.insert(()));
     }
-    // the last slot is at the max index while the backing still has capacity left
+    // the last slot is at the max index while the backing still has capacity
+    // left
     assert_eq!(a.capacity(), 255);
     let mut i = 0;
     for (p, _) in a.iter_mut() {
@@ -258,8 +259,9 @@ fn direct_overflow_inx_stack() {
     assert!(a.reallocate_min_capacity(256).is_err());
     assert_eq!(a.capacity(), 255);
     assert_eq!(a.max_capacity(), Some(512));
-    // the highest index that `P::Inx` can represent is exactly the last one that
-    // fits, and reaching it fills the backing with free slots along the way
+    // the highest index that `P::Inx` can represent is exactly the last one
+    // that fits, and reaching it fills the backing with free slots along the
+    // way
     let p: P0 = Ptr::_from_raw(NonZeroU8::new(255).unwrap(), PtrGen::two());
     a.direct_insert_within_capacity(p).unwrap().insert(());
     assert!(a.contains(p));
@@ -330,7 +332,8 @@ fn direct_advance_cap() {
 #[test]
 fn direct_iter_mut_cap() {
     let (mut a, v) = full_direct_arena();
-    // the last slot is at the max index while the backing still has capacity left
+    // the last slot is at the max index while the backing still has capacity
+    // left
     assert_eq!(a.capacity(), 255);
     let mut i = 0;
     for (p, _) in a.iter_mut() {

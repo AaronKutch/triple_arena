@@ -83,7 +83,8 @@ pub fn fuzz<S: NonZeroInxGenericStack<Cd<()>>>(
             0..15 => {
                 // set_max_capacity
 
-                // except for changes, the invariants are checked at the beginning of the loop
+                // except for changes, the invariants are checked at the
+                // beginning of the loop
                 if let Some(set_max_capacity) = &mut set_max_capacity {
                     let before = a.capacity();
                     let max_before = a.max_capacity().stack()?;
@@ -104,8 +105,9 @@ pub fn fuzz<S: NonZeroInxGenericStack<Cd<()>>>(
                             // b_capacity left unchanged to check that capacity
                             // does not change
                         } else if next >= a.len() {
-                            // the only type currently that implements `set_max_capacity` currently
-                            // follows the tight `next >= a.next()` bound
+                            // the only type currently that implements
+                            // `set_max_capacity` currently follows the tight
+                            // `next >= a.next()` bound
                             ensure_eq!((*set_max_capacity)(a, next), Ok(()));
                             ensure!(a.capacity() < before);
                             b_capacity = a.capacity();
@@ -317,9 +319,9 @@ pub fn fuzz<S: NonZeroInxGenericStack<Cd<()>>>(
                     // the capacity is not affected either
                     ensure_eq!(a.capacity(), cap);
                 } else if len < stats.test_limit {
-                    // `len == cap` here, so an entry can only be produced by growing.
-                    // The max capacity can be used up, in which case there is no entry
-                    // and no growth.
+                    // `len == cap` here, so an entry can only be produced by
+                    // growing. The max capacity can be used up, in which case
+                    // there is no entry and no growth.
                     let grew = if let Ok(entry) = a.entry_push_reallocating() {
                         ensure_eq!(entry.inx(), inx);
                         drop(entry);
@@ -398,8 +400,8 @@ pub fn fuzz<S: NonZeroInxGenericStack<Cd<()>>>(
             1023 => {
                 // with_min_capacity and the `Drop` impl
                 b.clear();
-                // note that we bypass max capacity limits since they are set to begin with in
-                // some cases from this function
+                // note that we bypass max capacity limits since they are set to
+                // begin with in some cases from this function
 
                 // could succeed for ZSTs
                 ensure_eq!(

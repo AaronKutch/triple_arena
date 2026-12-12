@@ -78,8 +78,8 @@ pub fn grid_process<P: Ptr, T: DebugNodeTrait<P>, A: CompactArenaTrait<P, T>>(
     })
     .unwrap();
 
-    // We need to unelide nonexistant sinks that have a corresponding source, and
-    // vice versa. This also checks for invalid pointers.
+    // We need to unelide nonexistant sinks that have a corresponding source,
+    // and vice versa. This also checks for invalid pointers.
     let mut adv = dag.advancer();
     while let Some(p0) = adv.advance(&dag) {
         // check all sinks
@@ -167,8 +167,8 @@ pub fn grid_process<P: Ptr, T: DebugNodeTrait<P>, A: CompactArenaTrait<P, T>>(
         }
     }
 
-    // Some kinds of cycles will have no roots leading to them. Here, we find nodes
-    // reachable from a root. DFS
+    // Some kinds of cycles will have no roots leading to them. Here, we find
+    // nodes reachable from a root. DFS
     let root_reachable_visit = next_visit();
     let mut path: Vec<(usize, P)> = vec![];
     for root in &roots {
@@ -205,9 +205,9 @@ pub fn grid_process<P: Ptr, T: DebugNodeTrait<P>, A: CompactArenaTrait<P, T>>(
         }
     }
 
-    // we could just loop over every pointer and all cycles would be broken with the
-    // cycle breaking DFS, but we want to bias towards preexisting roots and then
-    // check unreachable nodes
+    // we could just loop over every pointer and all cycles would be broken with
+    // the cycle breaking DFS, but we want to bias towards preexisting roots and
+    // then check unreachable nodes
     let mut starts = roots.clone();
     let mut adv = dag.advancer();
     while let Some(p) = adv.advance(&dag) {
@@ -241,9 +241,10 @@ pub fn grid_process<P: Ptr, T: DebugNodeTrait<P>, A: CompactArenaTrait<P, T>>(
                             // explore further
                             path.push((0, p0));
                         } else if dag[p0].visit == on_stack_visit {
-                            // cycle found, break cycle by repointing `current`'s sink
-                            // pointer to `p0_prime0` and repointing the corresponding
-                            // source of `p0` to `p0_prime1`
+                            // cycle found, break cycle by repointing
+                            // `current`'s sink pointer to `p0_prime0` and
+                            // repointing the corresponding source of `p0` to
+                            // `p0_prime1`
                             let p0_prime0 = dag.insert(ANode {
                                 sources: vec![Edge {
                                     to: current,
@@ -300,23 +301,24 @@ pub fn grid_process<P: Ptr, T: DebugNodeTrait<P>, A: CompactArenaTrait<P, T>>(
         }
     }
 
-    // `dag` is now actually a DAG and we will no longer add any nodes, so a pointer
-    // list can be made in case the arena is sparse
+    // `dag` is now actually a DAG and we will no longer add any nodes, so a
+    // pointer list can be made in case the arena is sparse
     let ptrs: Vec<P> = dag.ptrs().collect();
 
     // We want to eliminate crossovers for trees and approximate such a case
     // otherwise. When a node's sources or sinks specify a certain order, we can
-    // make a record in an `OrdArena` that adds weight to favor that ordering. We
-    // also consider the transitivity rule such that A < B and B < C implies more
-    // weight for A < C. We keep track of the weight in both directions so that we
-    // can measure the "conflict" between forces trying to push orderings both ways.
+    // make a record in an `OrdArena` that adds weight to favor that ordering.
+    // We also consider the transitivity rule such that A < B and B < C implies
+    // more weight for A < C. We keep track of the weight in both directions so
+    // that we can measure the "conflict" between forces trying to push
+    // orderings both ways.
 
     let neighboring_incidents_weight = 1;
     let fork_incidents_weight = 1;
 
-    // the `(P, P)` tuple is ordered for uniqueness, the first weight indicates `<`
-    // preference and the second `>`. The bool allows only one extra layer of new
-    // transitives to be made.
+    // the `(P, P)` tuple is ordered for uniqueness, the first weight indicates
+    // `<` preference and the second `>`. The bool allows only one extra layer
+    // of new transitives to be made.
     let mut orderings = SimpleOrdArena::<P, OrdPair<(P, P), (u64, u64, bool)>>::new();
     let mut f = |p0: P, p1: P, swap: bool, init_weight: u64| {
         let (pair, mut weight) = match p0.cmp(&p1) {
@@ -426,11 +428,12 @@ pub fn grid_process<P: Ptr, T: DebugNodeTrait<P>, A: CompactArenaTrait<P, T>>(
         }
     }
 
-    // Now we will construct the total ordering. We want immediate relations to be
-    // ordered close together primarily. What we will do is use a chain arena, and
-    // when finding a relation A < B, the end of the chain containing A will be
-    // attached to the start of the chain containing B. We will use the conflict of
-    // the weights such that orderings with no conflicts are prioritized first.
+    // Now we will construct the total ordering. We want immediate relations to
+    // be ordered close together primarily. What we will do is use a chain
+    // arena, and when finding a relation A < B, the end of the chain containing
+    // A will be attached to the start of the chain containing B. We will use
+    // the conflict of the weights such that orderings with no conflicts are
+    // prioritized first.
 
     let mut prioritize = BinaryHeap::<Reverse<(u64, P, P)>>::new();
     let mut f = |p0: P, p1: P| {
@@ -465,9 +468,9 @@ pub fn grid_process<P: Ptr, T: DebugNodeTrait<P>, A: CompactArenaTrait<P, T>>(
         }
     }
 
-    // we are using a kind of acyclic surject arena here, the `Q` in the links are
-    // colors and they point to sizes of the chains and are used to detect if `p0`
-    // and `p1` are already part of the same chain
+    // we are using a kind of acyclic surject arena here, the `Q` in the links
+    // are colors and they point to sizes of the chains and are used to detect
+    // if `p0` and `p1` are already part of the same chain
 
     ptr_struct!(Q());
     let mut chain_lens = Arena::<Q, usize>::new();
@@ -505,8 +508,8 @@ pub fn grid_process<P: Ptr, T: DebugNodeTrait<P>, A: CompactArenaTrait<P, T>>(
     }
 
     // by the end, disconnected graphs will be in different chains, order from
-    // biggest to smallest since in practices there are insignificant single node
-    // subgraphs and stuff
+    // biggest to smallest since in practices there are insignificant single
+    // node subgraphs and stuff
     let mut chains = Vec::<Reverse<(usize, Vec<P>)>>::new();
     let mut adv = total_ordering.advancer();
     while let Some(mut p) = adv.advance(&total_ordering) {
@@ -665,12 +668,12 @@ pub fn grid_process<P: Ptr, T: DebugNodeTrait<P>, A: CompactArenaTrait<P, T>>(
         }
     }
 
-    // everything has a grid position. Vertical positions are mostly good, but we
-    // want to compress horizontally. The idea is that every node has a desired
-    // location to be in, either the average horizontal positions of their sources
-    // and sinks or some median of them. If a node would collide with another if it
-    // would try to move, a "force" is propagated that says how many places it wants
-    // to travel and the intensity.
+    // everything has a grid position. Vertical positions are mostly good, but
+    // we want to compress horizontally. The idea is that every node has a
+    // desired location to be in, either the average horizontal positions of
+    // their sources and sinks or some median of them. If a node would collide
+    // with another if it would try to move, a "force" is propagated that says
+    // how many places it wants to travel and the intensity.
 
     //let mut prioritize = BinaryHeap::<(usize, P)>::new();
     // initialize horizontals
@@ -712,12 +715,12 @@ pub fn grid_process<P: Ptr, T: DebugNodeTrait<P>, A: CompactArenaTrait<P, T>>(
         });
     }
 
-    // The transitive ordering is very good but the priority of the chain merging
-    // often leads to a situation where a node has all of its connections in one
-    // direction in a way that should obviously be reordered. This gets rid of
-    // crossovers immediate crossover reduction (the transitive ordering
-    // sometimes put nodes in an obviously bad place due to priority ordering
-    // turning out to be bad)
+    // The transitive ordering is very good but the priority of the chain
+    // merging often leads to a situation where a node has all of its
+    // connections in one direction in a way that should obviously be reordered.
+    // This gets rid of crossovers immediate crossover reduction (the transitive
+    // ordering sometimes put nodes in an obviously bad place due to priority
+    // ordering turning out to be bad)
     for p0 in ptrs.iter().copied() {
         // detect if all connections are towards one direction
         let node0 = &dag[p0];
@@ -759,16 +762,16 @@ pub fn grid_process<P: Ptr, T: DebugNodeTrait<P>, A: CompactArenaTrait<P, T>>(
         }
     }
 
-    // TODO we could have something more sophisticated that can push other nodes out
-    // of the way, but for now we just iterate a fixed number of times and
+    // TODO we could have something more sophisticated that can push other nodes
+    // out of the way, but for now we just iterate a fixed number of times and
     // prioritize on the number of incidents a node has
 
     for _ in 0..8 {
-        // this won't entirely compress large graphs, but for large graphs we want to
-        // purposely leave some extra space
+        // this won't entirely compress large graphs, but for large graphs we
+        // want to purposely leave some extra space
 
-        // bulk moving, if a single compression of a column can happen without any
-        // collision then it should happen
+        // bulk moving, if a single compression of a column can happen without
+        // any collision then it should happen
         let mut f = |offset: bool| {
             let mut cumulative = vec![];
             if offset {

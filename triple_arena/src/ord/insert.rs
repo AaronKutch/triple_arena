@@ -75,12 +75,13 @@ pub enum OrdInsertKind<P: Ptr, K: Ord> {
 /// time needed by some operations to find the entry has already happened, and
 /// any reallocations that would have been needed have happened.
 pub struct SimpleOrdArenaInsertEntry<'a, P: Ptr, T, B: ArenaBacking> {
-    // REF(insertion_idempotency) we drop the entry when constructing this and are relying on
-    // idempotency
+    // REF(insertion_idempotency) we drop the entry when constructing this and
+    // are relying on idempotency
     a: &'a mut SimpleOrdArena<P, T, B>,
     // must be prechecked, the Empty case is based on `a.is_empty()`
 
-    // `p == p_target` in the replacement case but there is going to be redundant space anyways
+    // `p == p_target` in the replacement case but there is going to be
+    // redundant space anyways
     p: P,
     p_target: P::Inx,
     direction: Ordering,
@@ -145,8 +146,8 @@ impl<P: Ptr, T: SimpleOrdItem, B: ArenaBacking> SimpleOrdArena<P, T, B> {
     // hereditary cases and no capacity change occurs. We have to do key finding
     // first
     fn check_ord_insert_kind<'a>(&self, kind: OrdInsertKind<P, T::Key<'a>>) -> InternalPrepared<P> {
-        // common collapse case so that all the branches from now on do not need to
-        // consider it
+        // common collapse case so that all the branches from now on do not need
+        // to consider it
         if self.is_empty() && !matches!(kind, OrdInsertKind::Manual { .. }) {
             return InternalPrepared::New {
                 p_target: P::invalid().inx(),
@@ -174,8 +175,8 @@ impl<P: Ptr, T: SimpleOrdItem, B: ArenaBacking> SimpleOrdArena<P, T, B> {
             OrdInsertKind::Nonhereditary(k) => {
                 let (p, direction) = self.find_similar_key(T::shorten_key(k)).unwrap();
                 if direction.is_eq() {
-                    // TODO I'm not sure which should be canonical, it can be returned in the middle
-                    // of a group anyways
+                    // TODO I'm not sure which should be canonical, it can be
+                    // returned in the middle of a group anyways
                     InternalPrepared::New {
                         p_target: p.inx(),
                         direction: Ordering::Less,
@@ -380,8 +381,8 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
     pub fn insert_inx_manual_unwrap(&mut self, p: P::Inx, direction: Ordering, t: T) -> Option<T> {
         let (p, direction) = match direction {
             Ordering::Less => {
-                // first need to linear step to a node with a `None` in the right position if
-                // needed
+                // first need to linear step to a node with a `None` in the
+                // right position if needed
                 let link = self.a.a.get_inx_mut_unwrap(p);
                 if link.t.p_tree0.is_some() {
                     (link.prev().unwrap(), true)
@@ -458,14 +459,14 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
         //   /
         // n0 (1)   (node `n0` has rank 1 and may have a parent of rank 1 or 2)
         //
-        // `n1` cannot have rank 3 because the previous place that `n0` was inserted to
-        // would be a rank 0 `None` child, and the rank difference between it and `n1`
-        // would be 3, which would contradict invariants
+        // `n1` cannot have rank 3 because the previous place that `n0` was
+        // inserted to would be a rank 0 `None` child, and the rank difference
+        // between it and `n1` would be 3, which would contradict invariants
 
         let (n1, mut p1) = if let Some(p1) = n0.p_back {
-            // in case `n1` was rank 1 we must promote it, the loop expects no rank
-            // violations at p1 and below (also, if it is rank 2 then it is within rank
-            // difference 2 of the `None` sibling to `n0`)
+            // in case `n1` was rank 1 we must promote it, the loop expects no
+            // rank violations at p1 and below (also, if it is rank 2 then it is
+            // within rank difference 2 of the `None` sibling to `n0`)
 
             //  ? (2,3) or (3,4)
             //        /
@@ -485,8 +486,9 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
                 //    /     \
                 // n0 (1)  s0 (0,1)
 
-                // this isn't just an optimization, later branches need to make sure that the
-                // rank of `s0` has a rank difference of 2 below `n1`
+                // this isn't just an optimization, later branches need to make
+                // sure that the rank of `s0` has a rank difference of 2 below
+                // `n1`
                 return;
             } else {
                 //      ? (2,3)
@@ -507,8 +509,8 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
             }
             (self.a.get_inx_unwrap(p1), p1)
         } else {
-            // single node tree, inserted node was inserted as rank 1 which is immediately
-            // correct
+            // single node tree, inserted node was inserted as rank 1 which is
+            // immediately correct
 
             // n0 (1)
 
@@ -527,7 +529,8 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
             // n0 (1)  s0 (0)
             (self.a.get_inx_unwrap(p2), p2)
         } else {
-            // height 2 tree, ranks are guaranteed correct because the root is at rank 2
+            // height 2 tree, ranks are guaranteed correct because the root is
+            // at rank 2
 
             //     n1 (2)
             //    /    \
@@ -537,8 +540,8 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
         };
         let mut d12 = n2.p_tree1 == Some(p1);
         loop {
-            // the prelude and any previous iterations of this loop must lead the state to
-            // match with
+            // the prelude and any previous iterations of this loop must lead
+            // the state to match with
 
             //    n2 (r+1,r+2)
             //        /
@@ -579,10 +582,10 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
             //   /       \
             // n0 (r)   s0 (r-1)
 
-            // Check the sibling of n1 to see if we can promote n2 and avoid a restructure.
-            // This isn't just an optimization, a general case restructure requires the
-            // sibling of n1 to be 2 ranks below n2 or else the restructure may introduce
-            // lower height violations.
+            // Check the sibling of n1 to see if we can promote n2 and avoid a
+            // restructure. This isn't just an optimization, a general case
+            // restructure requires the sibling of n1 to be 2 ranks below n2 or
+            // else the restructure may introduce lower height violations.
             let p_s1 = if d12 { n2.p_tree0 } else { n2.p_tree1 };
             let rank_s1 = if let Some(p_s1) = p_s1 {
                 self.a.get_inx_unwrap(p_s1).rank
@@ -590,8 +593,8 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
                 0
             };
             if rank_s1.wrapping_add(1) == rank2 {
-                // if there is a rank difference of 1, we can promote the shared `n2` and avoid
-                // a violation with the sibling
+                // if there is a rank difference of 1, we can promote the shared
+                // `n2` and avoid a violation with the sibling
 
                 //           ? (r+2,r+3)
                 //             /
@@ -676,8 +679,8 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
             //   /       \
             // n0 (r)   s0 (r-1)
 
-            // now the directions `d10` and `d12` and the order of subtrees will matter for
-            // restructuring
+            // now the directions `d10` and `d12` and the order of subtrees will
+            // matter for restructuring
 
             if d01 == d12 {
                 // nonalternating case
@@ -813,9 +816,9 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
                     self.root = p0;
                 }
             }
-            // The previous branches all result in the next higher rank difference not being
-            // violated, so we can just return. This also implies that we only need at most
-            // one restructure.
+            // The previous branches all result in the next higher rank
+            // difference not being violated, so we can just return. This also
+            // implies that we only need at most one restructure.
             break;
         }
     }

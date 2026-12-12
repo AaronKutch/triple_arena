@@ -255,7 +255,8 @@ fn fuzz_multi_chain_arena() -> Result<(), StackedError> {
 fn fuzz_simple_ord_arena() -> Result<(), StackedError> {
     let mut meta = Meta::new(23);
 
-    // at higher layers debug becomes a lot more expensive but much less important
+    // at higher layers debug becomes a lot more expensive but much less
+    // important
     const N: usize = if cfg!(miri) {
         100
     } else if cfg!(debug_assertions) {
@@ -402,7 +403,8 @@ fn fuzz_simple_ord_arena() -> Result<(), StackedError> {
 fn fuzz_surject_arena() -> Result<(), StackedError> {
     let mut meta = Meta::new(29);
 
-    // at higher layers debug becomes a lot more expensive but much less important
+    // at higher layers debug becomes a lot more expensive but much less
+    // important
     const N: usize = if cfg!(miri) {
         100
     } else if cfg!(debug_assertions) {
