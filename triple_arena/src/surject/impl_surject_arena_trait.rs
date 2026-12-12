@@ -100,8 +100,8 @@ impl<P: Ptr, T, S, B: ArenaBacking> ArenaTrait<P, T> for SurjectArena<P, T, S, B
     }
 
     fn clear(&mut self) -> InvalidationOption<()> {
-        // Both arenas have to end up cleared, but REF(surject_clear_guard) cannot be
-        // used
+        // Both arenas have to end up cleared, but REF(surject_clear_guard)
+        // cannot be used
         struct ClearShared<'a, P: Ptr, S, B: ArenaBacking>(
             &'a mut Arena<PtrNoGen<P>, SurjectShared<P, S>, B>,
         );
@@ -136,11 +136,12 @@ impl<P: Ptr, T, S, B: ArenaBacking> ArenaTrait<P, T> for SurjectArena<P, T, S, B
             .compress_with(reset_generation, |p, element, q| map(p, &mut element.t, q));
 
         // It is much more important for this to have the same uniform capacity
-        // reduction guarantees as the other uniform arenas, than for it to be `O(n)`.
-        // Because of the difficulties we are going through already, keep the shared
-        // values in their relative order, because that order can be observed through
-        // `SurjectArena::shared_vals`. The empty case needs no special handling, every
-        // slot is skipped and only the free slot removal below happens.
+        // reduction guarantees as the other uniform arenas, than for it to be
+        // `O(n)`. Because of the difficulties we are going through already,
+        // keep the shared values in their relative order, because that order
+        // can be observed through `SurjectArena::shared_vals`. The empty case
+        // needs no special handling, every slot is skipped and only the free
+        // slot removal below happens.
 
         // we are moving from `j` to `i`
         let mut i = NonZeroUsize::new(1).unwrap();
@@ -157,8 +158,8 @@ impl<P: Ptr, T, S, B: ArenaBacking> ArenaTrait<P, T> for SurjectArena<P, T, S, B
                 // the slot at `i` is always free at this point
                 let _ = mem::replace(self.shared_vals.m.get_mut(i).unwrap(), entry);
 
-                // find any one element of the surject that was pointing at `j`, then
-                // repoint all of them at `i`
+                // find any one element of the surject that was pointing at `j`,
+                // then repoint all of them at `i`
                 let p_shared_j = PtrNoGen::<P>::_from_raw(from_checked_raw::<PtrNoGen<P>>(j), ());
                 let p_shared_i = PtrNoGen::<P>::_from_raw(from_checked_raw::<PtrNoGen<P>>(i), ());
                 let mut found = false;
@@ -176,8 +177,8 @@ impl<P: Ptr, T, S, B: ArenaBacking> ArenaTrait<P, T> for SurjectArena<P, T, S, B
                     }
                 }
                 if !found {
-                    // there is always exactly one surject pointing at an allocated
-                    // shared value
+                    // there is always exactly one surject pointing at an
+                    // allocated shared value
                     unreachable!()
                 }
             }
