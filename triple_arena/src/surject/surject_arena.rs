@@ -113,12 +113,6 @@ pub struct SurjectShared<P: Ptr, S> {
 ///    between [ArenaTrait::capacity] and [SurjectArena::capacity_shared].
 ///    Inserting new surjects within capacity requires both kinds of capacity,
 ///    so be aware not to rely on just [ArenaTrait::capacity] after expanding.
-/// 3. Due to an unfortunate confluence of necessary design choices,
-///    [ArenaTrait::compress_with] for `SurjectArena`s is the only element-wise
-///    method in this crate that has `O(n^2)` complexity. Instead, use
-///    [compress_canonical](SurjectArena::compress_canonical) or
-///    [transfer_canonical_reallocating](SurjectArena::transfer_canonical_reallocating),
-///    which are `O(n)` and improve cache locality as well.
 ///
 /// ```
 /// use triple_arena::{SurjectArena, errors::ChainInsertionError, ptr_struct, traits::ArenaTrait};
@@ -806,20 +800,23 @@ impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B> {
     /// The same as [remove_element](SurjectArena::remove_element) except that
     /// the generation is ignored and the existing generation is returned.
     pub fn remove_element_inx(&mut self, p: P::Inx) -> InvalidationResult<(P::Gen, T, Option<S>)> {
-        let ((generation, element), o) = match self.elements.remove_inx(p) {
-            InvalidationResult::Success(element) => (element, false),
-            InvalidationResult::GenerationOverflow(element) => (element, true),
+        let ((generation, link), o) = match self.elements.remove_inx_link_no_gen(p) {
+            InvalidationResult::Success(x) => (x, false),
+            InvalidationResult::GenerationOverflow(x) => (x, true),
             InvalidationResult::InvalidPtr => return InvalidationResult::InvalidPtr,
         };
+        let next = link.next();
+        let element = link.t;
         let p_shared = element.p_shared;
         let t = element.t;
-        let element_count = &mut self
-            .shared_vals
-            .get_inx_mut_unwrap(p_shared.inx())
-            .element_count;
-        let res = if let Some(next) = NonZeroUsize::new(element_count.get() - 1) {
+        let shared = self.shared_vals.get_inx_mut_unwrap(p_shared.inx());
+        let res = if let Some(next_count) = NonZeroUsize::new(shared.element_count.get() - 1) {
             // decrement the element count
-            *element_count = next;
+            shared.element_count = next_count;
+            // check if we removed the representative and need a new one
+            if p == shared.element_representative.inx() {
+                shared.element_representative = PtrNoGen::_from_raw(next.unwrap(), ());
+            }
             (generation, t, None)
         } else {
             // last element, remove the shared value
@@ -972,12 +969,16 @@ impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B> {
         let mut s = NonZeroUsize::new(1).unwrap();
         for raw_k in nzusize_iter(NonZeroUsize::new(1).unwrap(), Some(len_shared)) {
             let inx_k = from_checked_raw::<PtrNoGen<P>>(raw_k);
-            let element_count = self.shared_vals.get_inx_unwrap(inx_k).element_count.get();
+            let shared = self.shared_vals.get_inx_mut_unwrap(inx_k);
+            let element_count = shared.element_count.get();
             let p_shared = Ptr::_from_raw(inx_k, ());
-            for _ in 0..element_count {
-                self.elements
-                    .get_inx_mut_unwrap(from_checked_raw::<P>(s))
-                    .p_shared = p_shared;
+            for i in 0..element_count {
+                let p = from_checked_raw::<P>(s);
+                // make the first element the representative
+                if i == 0 {
+                    shared.element_representative = PtrNoGen::_from_raw(p, ());
+                }
+                self.elements.get_inx_mut_unwrap(p).p_shared = p_shared;
                 s = s.checked_add(1).unwrap();
             }
         }
