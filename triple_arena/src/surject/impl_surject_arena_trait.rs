@@ -103,7 +103,7 @@ impl<P: Ptr, T, S, B: ArenaBacking> ArenaTrait<P, T> for SurjectArena<P, T, S, B
         // Both arenas have to end up cleared, but REF(surject_clear_guard) cannot be
         // used
         struct ClearShared<'a, P: Ptr, S, B: ArenaBacking>(
-            &'a mut Arena<PtrNoGen<P>, SurjectShared<S>, B>,
+            &'a mut Arena<PtrNoGen<P>, SurjectShared<P, S>, B>,
         );
         impl<P: Ptr, S, B: ArenaBacking> Drop for ClearShared<'_, P, S, B> {
             fn drop(&mut self) {

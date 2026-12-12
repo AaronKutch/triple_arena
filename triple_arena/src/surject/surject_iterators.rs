@@ -103,7 +103,7 @@ impl<'a, P: Ptr, T, S, B: ArenaBacking> Iterator for IterSurject<'a, P, T, S, B>
 /// An iterator over `(P, &T, &S)` in a `SurjectArena`
 pub struct Iter<'a, P: Ptr, T, S, B: ArenaBacking> {
     iter: arena_iterators::Iter<'a, P, LinkNoGen<P, SurjectElement<P, T>>, B>,
-    shared_vals: &'a Arena<PtrNoGen<P>, SurjectShared<S>, B>,
+    shared_vals: &'a Arena<PtrNoGen<P>, SurjectShared<P, S>, B>,
 }
 
 impl<'a, P: Ptr, T, S, B: ArenaBacking> Iterator for Iter<'a, P, T, S, B> {

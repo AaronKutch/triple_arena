@@ -30,18 +30,24 @@ use crate::{
 #[derive(Clone)]
 pub struct SurjectElement<P: Ptr, T> {
     pub t: T,
-    /// we want to have the size of `P::Inx` since we do not need the generation
-    /// counter on the internal indirection
+    /// In the surjection arena, there are two separate domains, one for the element arena that keys for `T`s, and another domain for the shared value arena. The shared value domain is supposed to be logically private and only indirectly observable. The `Ptr`s for each domain both involve the `P` generic, but are not to be confused. It is guaranteed by invariants that there cannot be more elements than shared values, and thus we can reuse `P::Inx` and `ArenaBacking` for the shared arena domain, and improve ideal behavior of the whole system acting as a single arena with the shared values being abstract.
+    ///
+    /// `SurjectElement` is the value type of the element arena, but this field is in the domain of the shared value arena, because it is used to look up the shared value associated with each element.
     pub p_shared: PtrNoGen<P>,
 }
 
 /// Internal shared value for [SurjectArena]
 #[derive(Clone)]
-pub struct SurjectShared<S> {
+pub struct SurjectShared<P: Ptr, S> {
     pub s: S,
-    /// we ultimately need a reference count for efficient unions, and it
-    /// has the bonus of being able to easily query element chain lengths
+    /// For the union function to be efficient, it needs to compare the size of the chains without needing to walk them (which would defeat the whole purpose of our design of union-find). Also, [SurjectArena::len_surject] is `O(1)` with this.
     pub element_count: NonZeroUsize,
+    // I used "representative" because of its inherent arbitrary choice of something that stands for the entire set, "backref" is a higher level stricter thing in `starlight` and might collide with certain data compression terms
+
+    /// See the docs on [SurjectElement]. Despite being `PtrNoGen<P>`, this field is in the domain of the element arena, and is only a `PtrNoGen<P>` because we can omit the generation counter. This is just required to point to any one of the elements of the surject the shared value is in.
+    ///
+    /// Without this field, `compress_with` would be forced to be `O(N^2)` or we would have to make an ugly factored out exception that would only exist for `SurjectArena`.
+    pub element_representative: PtrNoGen<P>,
 }
 
 /// A generalization of an `Arena` with three main parameters: a `P: Ptr` type,
@@ -221,7 +227,7 @@ pub struct SurjectArena<
     #[cfg(not(feature = "alloc"))] B: ArenaBacking,
 > {
     pub(crate) elements: ChainArena<P, SurjectElement<P, T>, B>,
-    pub(crate) shared_vals: Arena<PtrNoGen<P>, SurjectShared<S>, B>,
+    pub(crate) shared_vals: Arena<PtrNoGen<P>, SurjectShared<P, S>, B>,
 }
 
 // REF(surject_clear_guard) There are operations that have to break the
@@ -263,14 +269,16 @@ impl<'a, P: Ptr, T, S, B: ArenaBacking> SurjectArenaInsertSurjectEntry<'a, P, T,
     /// Inserts a new surject consisting of the single element `t` and the
     /// shared value `s`
     pub fn insert(self, t: T, s: S) {
+        let entry = self
+            .this
+            .elements.entry_insert(LinkInsertKind::SingleLinkCyclic);
+        let p = entry.ptr();
         let p_shared = self.this.shared_vals.insert(SurjectShared {
             s,
             element_count: NonZeroUsize::new(1).unwrap(),
+            element_representative: PtrNoGen::_from_raw(p.inx(), ()),
         });
-        let p = self
-            .this
-            .elements
-            .insert(LinkInsertKind::SingleLinkCyclic, SurjectElement {
+        entry.insert(SurjectElement {
                 t,
                 p_shared,
             });
@@ -332,28 +340,39 @@ impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B> {
 
     #[doc(hidden)]
     pub fn _check_surjects(this: &Self) -> Result<(), &'static str> {
-        // there should be exactly one element chain associated with each shared value
-        let mut count =
-            Arena::<PtrNoGen<P>, usize, B>::with_min_capacity(this.shared_vals.capacity())
-                .map_err(|_| "could not allocate the temporary shared value count arena")?;
-        count
-            .clone_from_with(&this.shared_vals, |_, _| 0)
-            .map_err(|_| "could not fill the temporary shared value count arena")?;
-        for element in this.elements.vals() {
-            match count.get_mut(element.p_shared) {
-                Some(len) => *len = len.checked_add(1).unwrap(),
+        // there should be exactly one element chain associated with each shared value, and there should be a transitive representative element
+        let mut tracker =
+            Arena::<PtrNoGen<P>, (usize, bool), B>::with_min_capacity(this.shared_vals.capacity())
+                .map_err(|_| "could not allocate the tracker arena")?;
+        tracker
+            .clone_from_with(&this.shared_vals, |_, _| (0, false))
+            .map_err(|_| "could not fill the tracker arena")?;
+        for (p,link) in &this.elements {
+            match tracker.get_mut(link.t.p_shared) {
+                Some((len, found_representative)) => {
+                    *len = len.checked_add(1).unwrap();
+                    let r = this.shared_vals.get_mut(link.t.p_shared).unwrap().element_representative;
+                    if r.inx() == p.inx() {
+                        *found_representative = true;
+                    }
+                },
                 None => return Err("element points to nonexistent shared value"),
             }
         }
-        for (p_shared, n) in &count {
-            if this.shared_vals.get(p_shared).unwrap().element_count.get() != *n {
+        for (p_shared, (count, representative)) in &tracker {
+            let shared_val = this.shared_vals.get(p_shared).unwrap();
+            if shared_val.element_count.get() != *count {
                 return Err("element count does not match actual");
+            }
+            if !representative {
+                            return Err("`element_representative` does not point to an element in the set");
             }
         }
 
         let mut adv = this.elements.advancer();
         while let Some(p) = adv.advance(&this.elements) {
-            let mut c = *count.get(this.elements.get(p).unwrap().p_shared).unwrap();
+            let mut c = tracker.get(this.elements.get(p).unwrap().p_shared).unwrap().0;
+            let mut representative_found = false;
             if c != 0 {
                 // upon encountering a nonzero count for the first time, we follow the chain and
                 // count down, and if we reach back to the beginning (verifying cyclic chain)
@@ -378,7 +397,7 @@ impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B> {
                             return Err("surject chain did not have all elements associated with \
                                         the shared value");
                         }
-                        *count
+                        *tracker
                             .get_mut(this.elements.get(p).unwrap().p_shared)
                             .unwrap() = 0;
                         break;
@@ -1269,7 +1288,7 @@ impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B> {
         &self,
     ) -> (
         &B::Stack<ArenaSlot<P, LinkNoGen<P, SurjectElement<P, T>>>>,
-        &B::Stack<ArenaSlot<PtrNoGen<P>, SurjectShared<S>>>,
+        &B::Stack<ArenaSlot<PtrNoGen<P>, SurjectShared<P, S>>>,
     ) {
         (self.elements.backing(), self.shared_vals.backing())
     }
@@ -1287,7 +1306,7 @@ impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B> {
         &mut self,
     ) -> (
         &mut B::Stack<ArenaSlot<P, LinkNoGen<P, SurjectElement<P, T>>>>,
-        &mut B::Stack<ArenaSlot<PtrNoGen<P>, SurjectShared<S>>>,
+        &mut B::Stack<ArenaSlot<PtrNoGen<P>, SurjectShared<P, S>>>,
     ) {
         // Safety: called in `unsafe` function with same invariants and added invariants
         unsafe { (self.elements.backing_mut(), self.shared_vals.backing_mut()) }
@@ -1400,7 +1419,7 @@ impl<P: Ptr, T: Clone, S: Clone, B: ArenaBacking> Clone for SurjectArena<P, T, S
 impl<P: Ptr, T, S, B: ArenaBacking> SetMaxCapacity for SurjectArena<P, T, S, B>
 where
     <B as ArenaBacking>::Stack<ArenaSlot<P, LinkNoGen<P, SurjectElement<P, T>>>>: SetMaxCapacity,
-    <B as ArenaBacking>::Stack<ArenaSlot<PtrNoGen<P>, SurjectShared<S>>>: SetMaxCapacity,
+    <B as ArenaBacking>::Stack<ArenaSlot<PtrNoGen<P>, SurjectShared<P, S>>>: SetMaxCapacity,
 {
     /// This either succeeds in setting both kinds of max capacities, or else
     /// both will be reset to their original values
@@ -1439,7 +1458,7 @@ where
 
 impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B>
 where
-    <B as ArenaBacking>::Stack<ArenaSlot<PtrNoGen<P>, SurjectShared<S>>>: SetMaxCapacity,
+    <B as ArenaBacking>::Stack<ArenaSlot<PtrNoGen<P>, SurjectShared<P, S>>>: SetMaxCapacity,
 {
     /// Follows [SetMaxCapacity::set_max_capacity] for just the shared values,
     /// which is what [capacity_shared](SurjectArena::capacity_shared) and
