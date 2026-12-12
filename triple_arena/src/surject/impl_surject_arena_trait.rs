@@ -111,11 +111,18 @@ impl<P: Ptr, T, S, B: ArenaBacking> ArenaTrait<P, T> for SurjectArena<P, T, S, B
         self.elements.clear()
     }
 
-    /// FIXME
+    /// Note that this also compresses the shared values, keeping their
+    /// relative order (observable with [SurjectArena::shared_vals]). Use
+    /// [compress_canonical](SurjectArena::compress_canonical) or
+    /// [transfer_canonical_reallocating](SurjectArena::transfer_canonical_reallocating)
+    /// if each surject should also be made contiguous for cache locality.
     ///
     /// # Unwind Safety
     ///
-    /// If `map` panics, 
+    /// If `map` panics, this follows
+    /// [compress_with](ArenaTrait::compress_with) on the elements. The shared
+    /// values are completely compressed before `map` is first called, so
+    /// `self` is left in a valid state.
     fn compress_with<F: FnMut(P, &mut T, P)>(
         &mut self,
         reset_generation: bool,
@@ -139,12 +146,13 @@ impl<P: Ptr, T, S, B: ArenaBacking> ArenaTrait<P, T> for SurjectArena<P, T, S, B
 
         self.elements
             .compress_with(reset_generation, |p, element, q| {
-                // repoint representatives
+                // REF(map_before_moving)
+                map(p, &mut element.t, q);
+                // repoint the representative if it is this element
                 let shared = self.shared_vals.get_inx_mut_unwrap(element.p_shared.inx());
                 if shared.element_representative.inx() == p.inx() {
                     shared.element_representative = PtrNoGen::_from_raw(q.inx(), ());
                 }
-                map(p, &mut element.t, q)
             })
     }
 }

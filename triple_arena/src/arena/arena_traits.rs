@@ -350,24 +350,24 @@ pub trait ArenaTrait<P: Ptr, T>: Sized {
     /// ```
     /// use triple_arena::{Arena, DirectArena, HeapBacking, ptr_struct, traits::*};
     ///
-    /// // (This would be a standard function, except there are far too many choices to
-    /// // make on the backing of the recaster arena and how fallibility should be
-    /// // handled)
+    /// // (This would be a standard function, except there are far too many choices
+    /// // to make on the backing of the recaster arena and how fallibility should
+    /// // be handled)
     /// fn compress_recaster<P: Ptr, T, A: CompactArenaTrait<P, T>>(
     ///     this: &mut A,
     ///     reset_generation: bool,
     /// ) -> DirectArena<P, P, HeapBacking> {
-    ///     // This arena will be a recaster in which we create a mapping from the old `Ptr`
-    ///     // domain to the new one. We use a `DirectArena` for this since it will only
-    ///     // be used for this purpose and then discarded.
+    ///     // This arena will be a recaster in which we create a mapping from the
+    ///     // old `Ptr` domain to the new one. We use a `DirectArena` for this
+    ///     // since it will only be used for this purpose and then discarded.
     ///     let mut recaster = DirectArena::<P, P, HeapBacking>::new();
-    ///     // Set all the keys of the mapping, by cloning the `Ptr` validities of the
-    ///     // pre-compression `this` into the recaster, and putting in invalid
+    ///     // Set all the keys of the mapping, by cloning the `Ptr` validities of
+    ///     // the pre-compression `this` into the recaster, and putting in invalid
     ///     // placeholders for the new domain because we do not know them yet.
     ///     recaster.clone_from_with(this, |_, _| P::invalid()).unwrap();
-    ///     // Compress and write the new `Ptr`s at the indexes of the corresponding old
-    ///     // `Ptr`s, using the values seen by the closure to complete the mapping of
-    ///     // the old domain to the new domain.
+    ///     // Compress and write the new `Ptr`s at the indexes of the corresponding
+    ///     // old `Ptr`s, using the values seen by the closure to complete the
+    ///     // mapping of the old domain to the new domain.
     ///     this.compress_with(reset_generation, |q, _, p| recaster[q] = p)
     ///         .allow();
     ///     recaster
@@ -426,8 +426,8 @@ pub trait ArenaTrait<P: Ptr, T>: Sized {
     ///     P0[4](2): P0[2](5),
     /// }"#
     /// );
-    /// // now the allocated slots are compressed, and we could shrink capacity or use
-    /// // this for compact serialization
+    /// // now the allocated slots are compressed, and we could shrink capacity or
+    /// // use this for compact serialization
     /// assert_eq!(
     ///     &format!("{a:#?}"),
     ///     r#"{

@@ -35,7 +35,7 @@ pub struct SurjectElement<P: Ptr, T> {
     /// value arena. The shared value domain is supposed to be logically private
     /// and only indirectly observable. The `Ptr`s for each domain both involve
     /// the `P` generic, but are not to be confused. It is guaranteed by
-    /// invariants that there cannot be more elements than shared values, and
+    /// invariants that there cannot be more shared values than elements, and
     /// thus we can reuse `P::Inx` and `ArenaBacking` for the shared arena
     /// domain, and improve ideal behavior of the whole system acting as a
     /// single arena with the shared values being abstract.
@@ -863,9 +863,9 @@ impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B> {
     /// This is similar to
     /// [compress_canonical](crate::traits::ChainArenaTrait::compress_canonical),
     /// laying out the elements within the same surject to be contiguous with
-    /// one another, and improving cache locality. Unlike
-    /// [compress_with](ArenaTrait::compress_with), which only compresses the
-    /// elements, this also removes any free slots among the shared values.
+    /// one another, and improving cache locality. Like
+    /// [compress_with](ArenaTrait::compress_with), this also removes any free
+    /// slots among the shared values.
     ///
     /// The shared values are internally laid out canonically as well, such that
     /// their internal indexes are `1..=self.len_shared()` in the same order
@@ -1026,35 +1026,36 @@ impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B> {
     ///     utils::traits::{PtrGen, PtrInx},
     /// };
     ///
-    /// // (This would be a standard function, except there are far too many choices to
-    /// // make on the backing of the recaster arena and how fallibility should be
-    /// // handled)
+    /// // (This would be a standard function, except there are far too many choices
+    /// // to make on the backing of the recaster arena and how fallibility should
+    /// // be handled)
     /// fn compress_canonical_recaster<P: Ptr, T, S>(
     ///     this: &mut SurjectArena<P, T, S, HeapBacking>,
     ///     reset_generation: bool,
     /// ) -> DirectArena<P, P, HeapBacking> {
     ///     let new_generation = if reset_generation {
-    ///         // reset for serialization compactness, only safe if logically old domain `Ptr`s
-    ///         // can be eliminated
+    ///         // reset for serialization compactness, only safe if logically old
+    ///         // domain `Ptr`s can be eliminated
     ///         P::Gen::two()
     ///     } else {
-    ///         // use incremented generation so that all `Ptr`s of the old domain are
-    ///         // invalidated
+    ///         // use incremented generation so that all `Ptr`s of the old domain
+    ///         // are invalidated
     ///         P::Gen::generational_inc(this.generation()).0
     ///     };
-    ///     // This arena will be a recaster in which we create a mapping from the old `Ptr`
-    ///     // domain to the new one. We use a `DirectArena` for this since it will only
-    ///     // be used for this purpose and then discarded.
+    ///     // This arena will be a recaster in which we create a mapping from the
+    ///     // old `Ptr` domain to the new one. We use a `DirectArena` for this
+    ///     // since it will only be used for this purpose and then discarded.
     ///     let mut recaster = DirectArena::<P, P, HeapBacking>::new();
-    ///     // Set all the keys of the mapping, by cloning the `Ptr` validities of the
-    ///     // pre-transfer `this` into the recaster, and putting in invalid placeholders
-    ///     // for the new domain because we do not know them yet.
+    ///     // Set all the keys of the mapping, by cloning the `Ptr` validities of
+    ///     // the pre-transfer `this` into the recaster, and putting in invalid
+    ///     // placeholders for the new domain because we do not know them yet.
     ///     recaster.clone_from_with(this, |_, _| P::invalid()).unwrap();
     ///     let mut replacement = SurjectArena::<P, T, S, HeapBacking>::new();
-    ///     // Transfer and write the new `Ptr`s at the indexes of the corresponding old
-    ///     // `Ptr`s, using the values seen by the closure to complete the mapping of
-    ///     // the old domain to the new domain. Only the elements are keyed items from
-    ///     // the recaster perspective, so the shared values pass straight through.
+    ///     // Transfer and write the new `Ptr`s at the indexes of the corresponding
+    ///     // old `Ptr`s, using the values seen by the closure to complete the
+    ///     // mapping of the old domain to the new domain. Only the elements are
+    ///     // keyed items from the recaster perspective, so the shared values pass
+    ///     // straight through.
     ///     replacement
     ///         .transfer_canonical_reallocating(
     ///             new_generation,

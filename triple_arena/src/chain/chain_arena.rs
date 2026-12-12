@@ -308,34 +308,34 @@ impl<P: Ptr, T, B: ArenaBacking> ChainArena<P, T, B> {
     ///     utils::traits::{PtrGen, PtrInx},
     /// };
     ///
-    /// // (This would be a standard function, except there are far too many choices to
-    /// // make on the backing of the recaster arena and how fallibility should be
-    /// // handled)
+    /// // (This would be a standard function, except there are far too many choices
+    /// // to make on the backing of the recaster arena and how fallibility should
+    /// // be handled)
     /// fn compress_canonical_recaster<P: Ptr, T>(
     ///     this: &mut ChainArena<P, T, HeapBacking>,
     ///     reset_generation: bool,
     /// ) -> DirectArena<P, P, HeapBacking> {
     ///     let new_generation = if reset_generation {
-    ///         // reset for serialization compactness, only safe if logically old domain `Ptr`s
-    ///         // can be eliminated
+    ///         // reset for serialization compactness, only safe if logically old
+    ///         // domain `Ptr`s can be eliminated
     ///         P::Gen::two()
     ///     } else {
-    ///         // use incremented generation so that all `Ptr`s of the old domain are
-    ///         // invalidated
+    ///         // use incremented generation so that all `Ptr`s of the old domain
+    ///         // are invalidated
     ///         P::Gen::generational_inc(this.generation()).0
     ///     };
-    ///     // This arena will be a recaster in which we create a mapping from the old `Ptr`
-    ///     // domain to the new one. We use a `DirectArena` for this since it will only
-    ///     // be used for this purpose and then discarded.
+    ///     // This arena will be a recaster in which we create a mapping from the
+    ///     // old `Ptr` domain to the new one. We use a `DirectArena` for this
+    ///     // since it will only be used for this purpose and then discarded.
     ///     let mut recaster = DirectArena::<P, P, HeapBacking>::new();
-    ///     // Set all the keys of the mapping, by cloning the `Ptr` validities of the
-    ///     // pre-transfer `this` into the recaster, and putting in invalid placeholders
-    ///     // for the new domain because we do not know them yet.
+    ///     // Set all the keys of the mapping, by cloning the `Ptr` validities of
+    ///     // the pre-transfer `this` into the recaster, and putting in invalid
+    ///     // placeholders for the new domain because we do not know them yet.
     ///     recaster.clone_from_with(this, |_, _| P::invalid()).unwrap();
     ///     let mut replacement = ChainArena::<P, T, HeapBacking>::new();
-    ///     // Transfer and write the new `Ptr`s at the indexes of the corresponding old
-    ///     // `Ptr`s, using the values seen by the closure to complete the mapping of
-    ///     // the old domain to the new domain.
+    ///     // Transfer and write the new `Ptr`s at the indexes of the corresponding
+    ///     // old `Ptr`s, using the values seen by the closure to complete the
+    ///     // mapping of the old domain to the new domain.
     ///     replacement
     ///         .transfer_canonical_reallocating(new_generation, this, |q, o, p| {
     ///             recaster[q] = p;

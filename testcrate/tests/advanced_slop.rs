@@ -1890,8 +1890,8 @@ fn surject_compress_canonical() {
     assert_eq!((total_shared, total_moved), (6467, 1485));
 }
 
-/// Checks that `ArenaTrait::compress_with` compresses the elements and leaves
-/// the shared values exactly where they were
+/// Checks that `ArenaTrait::compress_with` compresses the elements, and also
+/// the shared values while keeping their relative order
 #[test]
 #[cfg(not(miri))]
 fn surject_compress_with() {
@@ -1941,7 +1941,7 @@ fn surject_compress_with() {
         total_shared = total_shared.wrapping_add(a.len_shared());
     }
     // as above, check that the interesting cases are reached, in particular the
-    // free slots among the shared values that this leaves alone
+    // free slots among the shared values that this has to compress away
     assert_eq!((total_shared, total_holes), (6391, 634));
 }
 
@@ -2210,6 +2210,29 @@ fn surject_check_surjects_errors() {
     };
     shared.element_count = nz(2);
     SurjectArena::_check_invariants(&a1).unwrap();
+
+    // a representative that points at an allocated element, but one of another
+    // surject
+    let mut a2 = a.clone();
+    let q = a2.insert_surject(20, 200);
+    // Safety: as above
+    let (_, shared_vals) = unsafe { a2.backing_mut() };
+    let Some(ArenaSlot::Allocated(_, shared)) = shared_vals.get_mut(nz(1)) else {
+        panic!()
+    };
+    let representative = shared.element_representative;
+    shared.element_representative = Ptr::_from_raw(q.inx(), ());
+    assert_eq!(
+        SurjectArena::_check_surjects(&a2),
+        Err("`element_representative` does not point to an element in the set")
+    );
+    // put it back
+    let (_, shared_vals) = unsafe { a2.backing_mut() };
+    let Some(ArenaSlot::Allocated(_, shared)) = shared_vals.get_mut(nz(1)) else {
+        panic!()
+    };
+    shared.element_representative = representative;
+    SurjectArena::_check_invariants(&a2).unwrap();
 }
 
 #[test]
@@ -2294,6 +2317,48 @@ fn surject_unwind() {
     SurjectArena::_check_invariants(&a).unwrap();
     SurjectArena::_check_invariants(&source).unwrap();
     let _ = p0;
+
+    // A panicking `compress_with` map leaves a partially compressed but valid
+    // arena. Freeing the first element and shared value slots makes everything
+    // move, and the panic happens on an element that is the representative of
+    // its surject and has not been moved yet.
+    let mut a = A::new();
+    let p0 = a.insert_surject(PanicOn::new(10), PanicOn::new(100));
+    let p1 = a.insert_surject(PanicOn::new(20), PanicOn::new(200));
+    a.insert(p1, PanicOn::new(21));
+    let p3 = a.insert_surject(PanicOn::new(30), PanicOn::new(300));
+    a.insert(p3, PanicOn::new(31));
+    assert_eq!(
+        a.remove_element(p0).allow().unwrap(),
+        (PanicOn::new(10), Some(PanicOn::new(100)))
+    );
+    let res = catch_unwind(AssertUnwindSafe(|| {
+        a.compress_with(false, |_, t, _| {
+            if t.v == 30 {
+                panic!("map")
+            }
+        })
+        .allow();
+    }));
+    assert!(res.is_err());
+    SurjectArena::_check_invariants(&a).unwrap();
+    assert_eq!(a.len(), 4);
+    assert_eq!(a.len_shared(), 2);
+    // the shared values were already fully compressed before `map` ran
+    assert_eq!(a.backing().1.len(), 2);
+    let vals: Vec<(u16, u16)> = a.iter_combined().map(|(_, t, s)| (t.v, s.v)).collect();
+    assert_eq!(vals, vec![(20, 200), (21, 200), (30, 300), (31, 300)]);
+    // and the arena keeps working, including another compression that has to
+    // walk every surject from its representative
+    a.compress_with(false, |_, _, _| ()).allow();
+    SurjectArena::_check_invariants(&a).unwrap();
+    assert_eq!(a.backing().0.len(), 4);
+    let p = a.iter_combined().find(|(_, t, _)| t.v == 30).unwrap().0;
+    assert_eq!(
+        a.remove_element(p).allow().unwrap(),
+        (PanicOn::new(30), None)
+    );
+    SurjectArena::_check_invariants(&a).unwrap();
 }
 
 /// The generation just before [PtrGen::generational_inc] overflows
