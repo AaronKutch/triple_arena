@@ -32,8 +32,8 @@ impl<P: Ptr, T, B: ArenaBacking> Advancer<SimpleOrdArena<P, T, B>> for PtrAdvanc
 
 /// An ordered advancer
 pub struct OrderedPtrAdvancer<P: Ptr> {
-    // same as for `ChainPtrAdvancer` except we get to assume the chain is acyclic and we start
-    // from the beginning
+    // same as for `ChainPtrAdvancer` except we get to assume the chain is
+    // acyclic and we start from the beginning
     inx: Option<P::Inx>,
     // if in reverse
     rev: bool,
@@ -98,8 +98,8 @@ impl<P: Ptr, T, B: ArenaBacking> Iterator for OrderedDrain<'_, P, T, B> {
     type Item = InvalidationOption<(P, T)>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        // TODO if we can make it !Forget, we can advance over the chain instead of
-        // having to use `O(log n)` ops
+        // TODO if we can make it !Forget, we can advance over the chain instead
+        // of having to use `O(log n)` ops
         let p = self.adv.advance(self.arena)?;
         Some(self.arena.remove(p).map(|t| (p, t)).unwrap())
     }

@@ -288,18 +288,21 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
             .wrapping_add(1);
 
         // A set of elements, the midpoint of which is the root of the subtree.
-        // For finding the midpoint, we choose the formulation of `start + (len / 2)`
-        // and make the element at the midpoint belong to subtree 1 (so
-        // `i_start..i_midpoint` is one subtree and `(i_midpoint + 1)..i_end` (`i_end`
-        // being exclusive), if it exists, is the other). Also note that an element will
-        // only appear as a midpoint once due to this construction.
+        // For finding the midpoint, we choose the formulation of `start + (len
+        // / 2)` and make the element at the midpoint belong to subtree 1 (so
+        // `i_start..i_midpoint` is one subtree and `(i_midpoint + 1)..i_end`
+        // (`i_end` being exclusive), if it exists, is the other). Also note
+        // that an element will only appear as a midpoint once due to this
+        // construction.
         #[derive(Debug, Clone, Copy)]
         struct Tracker<P: Ptr> {
-            // to conserve size on small index cases, we use `P::Inx` and can safely cast if
-            // inserts up to the current largest index slot were successful anyways
+            // to conserve size on small index cases, we use `P::Inx` and can
+            // safely cast if inserts up to the current largest index slot were
+            // successful anyways
             i_start: P::Inx,
             subtree_len: P::Inx,
-            // This is needed to avoid a second pass when setting the `p_tree1` side
+            // This is needed to avoid a second pass when setting the `p_tree1`
+            // side
             p_midpoint: Option<P::Inx>,
         }
 
@@ -315,17 +318,19 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
 
         // use the nonzero stack to minimize dependencies
 
-        // We can't use consts from generics here, but it only shaves off a few anyways.
-        // We use `usize::BITS` and not `usize::BITS - 1` because we need the extra
-        // superroot, and we would just use the power of two array size anyways.
+        // We can't use consts from generics here, but it only shaves off a few
+        // anyways. We use `usize::BITS` and not `usize::BITS - 1` because we
+        // need the extra superroot, and we would just use the power of two
+        // array size anyways.
 
-        // ~2048 bytes on typical 64 bit platforms and indexes, 128 bytes on very
-        // restricted 16 bit platforms, acceptable as long as this is a leaf function
+        // ~2048 bytes on typical 64 bit platforms and indexes, 128 bytes on
+        // very restricted 16 bit platforms, acceptable as long as this is a
+        // leaf function
         const MAX_DEPTH: usize = usize::BITS as usize;
         let mut stack = NonZeroInxArray::<Tracker<P>, MAX_DEPTH>::new();
         // Setup the stack virtually. When jumping power of two domains, virtual
-        // backtracking has to be done but it is `O(2*n)` virtually, and only one pass
-        // is made on the real nodes and cache line accesses.
+        // backtracking has to be done but it is `O(2*n)` virtually, and only
+        // one pass is made on the real nodes and cache line accesses.
 
         // the root
         stack.push(Tracker {
@@ -333,8 +338,8 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
             subtree_len: from_checked_raw::<P>(NonZeroUsize::new(self.a.len()).unwrap()),
             p_midpoint: None,
         });
-        // descend to the first element, always ends up as a single element subtree, so
-        // we can proceed by induction
+        // descend to the first element, always ends up as a single element
+        // subtree, so we can proceed by induction
         loop {
             let last = stack
                 .get_mut(NonZeroUsize::new(stack.len()).unwrap())
@@ -351,16 +356,17 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
             });
         }
 
-        // maintain that every loop starts at `i_target` being the midpoint of the last
-        // tracker on the stack, and that this is the largest set that has `i_target` as
-        // the midpoint
+        // maintain that every loop starts at `i_target` being the midpoint of
+        // the last tracker on the stack, and that this is the largest set that
+        // has `i_target` as the midpoint
         let mut p_target = self.first;
         let mut i_target = NonZeroUsize::new(1).unwrap();
         loop {
             let p_next = self.a.get_inx_link_no_gen(p_target).unwrap().1.next();
             if p_next.is_none() {
-                // the end of the chain, note that the `return` below has to happen on
-                // this same iteration or else `p_next` will be unwrapped
+                // the end of the chain, note that the `return` below has to
+                // happen on this same iteration or else `p_next` will be
+                // unwrapped
                 self.last = p_target;
             }
             let i_next = i_target.checked_add(1).unwrap();
@@ -409,9 +415,9 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
                 }
             }
 
-            // to find the correct stack state with the midpoint for `p_next`, if `i_next`
-            // is not in our set we ascend until we get it, else we descend until we see it
-            // for the first time.
+            // to find the correct stack state with the midpoint for `p_next`,
+            // if `i_next` is not in our set we ascend until we get it, else we
+            // descend until we see it for the first time.
 
             // happens to always be if this
             if subtree_len.get() <= 2 {
@@ -423,9 +429,10 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
                         return;
                     };
                     let last = stack.get_mut(len).unwrap();
-                    // if the endpoint changes them we know we have reached the frame with the
-                    // midpoint being the next element, also this coincides with the first time
-                    // ascending from `p_tree0` after ascending from `p_tree1` zero or more times
+                    // if the endpoint changes them we know we have reached the
+                    // frame with the midpoint being the next element, also this
+                    // coincides with the first time ascending from `p_tree0`
+                    // after ascending from `p_tree1` zero or more times
                     let ascended1 = last
                         .i_start()
                         .checked_add(last.subtree_len().get())
@@ -439,7 +446,8 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
                         }
                         break;
                     } else {
-                        // this must have been set by the time we ascend from the right subtree
+                        // this must have been set by the time we ascend from
+                        // the right subtree
                         let p_last = last.p_midpoint.unwrap();
                         // all `p_tree1`s set here
                         self.a.get_inx_mut_unwrap(p_last).p_tree1 = Some(p_removed);
@@ -513,8 +521,9 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
     pub fn compress_canonical(&mut self, reset_generation: bool) -> InvalidationOption<()> {
         // TODO single chain optimized internal version of this
         let res = self.a.compress_canonical(reset_generation);
-        // chain arena canonicalization puts the arena and chain arena level entries
-        // exactly where we want them, now we just need to rebuild the ord arena level.
+        // chain arena canonicalization puts the arena and chain arena level
+        // entries exactly where we want them, now we just need to rebuild the
+        // ord arena level.
         for node in self.a.vals_mut() {
             node.p_back = None;
             node.p_tree0 = None;
@@ -542,34 +551,34 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
     ///     utils::traits::{PtrGen, PtrInx},
     /// };
     ///
-    /// // (This would be a standard function, except there are far too many choices to
-    /// // make on the backing of the recaster arena and how fallibility should be
-    /// // handled)
+    /// // (This would be a standard function, except there are far too many choices
+    /// // to make on the backing of the recaster arena and how fallibility should
+    /// // be handled)
     /// fn compress_canonical_recaster<P: Ptr, T>(
     ///     this: &mut SimpleOrdArena<P, T, HeapBacking>,
     ///     reset_generation: bool,
     /// ) -> DirectArena<P, P, HeapBacking> {
     ///     let new_generation = if reset_generation {
-    ///         // reset for serialization compactness, only safe if logically old domain `Ptr`s
-    ///         // can be eliminated
+    ///         // reset for serialization compactness, only safe if logically old
+    ///         // domain `Ptr`s can be eliminated
     ///         P::Gen::two()
     ///     } else {
-    ///         // use incremented generation so that all `Ptr`s of the old domain are
-    ///         // invalidated
+    ///         // use incremented generation so that all `Ptr`s of the old domain
+    ///         // are invalidated
     ///         P::Gen::generational_inc(this.generation()).0
     ///     };
-    ///     // This arena will be a recaster in which we create a mapping from the old `Ptr`
-    ///     // domain to the new one. We use a `DirectArena` for this since it will only
-    ///     // be used for this purpose and then discarded.
+    ///     // This arena will be a recaster in which we create a mapping from the
+    ///     // old `Ptr` domain to the new one. We use a `DirectArena` for this
+    ///     // since it will only be used for this purpose and then discarded.
     ///     let mut recaster = DirectArena::<P, P, HeapBacking>::new();
-    ///     // Set all the keys of the mapping, by cloning the `Ptr` validities of the
-    ///     // pre-transfer `this` into the recaster, and putting in invalid placeholders
-    ///     // for the new domain because we do not know them yet.
+    ///     // Set all the keys of the mapping, by cloning the `Ptr` validities of
+    ///     // the pre-transfer `this` into the recaster, and putting in invalid
+    ///     // placeholders for the new domain because we do not know them yet.
     ///     recaster.clone_from_with(this, |_, _| P::invalid()).unwrap();
     ///     let mut replacement = SimpleOrdArena::<P, T, HeapBacking>::new();
-    ///     // Transfer and write the new `Ptr`s at the indexes of the corresponding old
-    ///     // `Ptr`s, using the values seen by the closure to complete the mapping of
-    ///     // the old domain to the new domain.
+    ///     // Transfer and write the new `Ptr`s at the indexes of the corresponding
+    ///     // old `Ptr`s, using the values seen by the closure to complete the
+    ///     // mapping of the old domain to the new domain.
     ///     replacement
     ///         .transfer_canonical_reallocating(new_generation, this, |q, o, p| {
     ///             recaster[q] = p;
@@ -671,8 +680,9 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
                     }
                 });
         if res.is_err() {
-            // all of the fallible points happen before anything is modified, so the
-            // preexisting tree is still intact and must not be rebalanced over
+            // all of the fallible points happen before anything is modified, so
+            // the preexisting tree is still intact and must not be rebalanced
+            // over
             this.cancel();
         }
         res
@@ -725,7 +735,8 @@ impl<P: Ptr, T, B: ArenaBacking> SimpleOrdArena<P, T, B> {
     pub unsafe fn backing_mut(
         &mut self,
     ) -> &mut B::Stack<ArenaSlot<P, LinkNoGen<P, SimpleOrdArenaNode<P, T>>>> {
-        // Safety: called in `unsafe` function with same invariants and added invariants
+        // Safety: called in `unsafe` function with same invariants and added
+        // invariants
         unsafe { self.a.backing_mut() }
     }
 }

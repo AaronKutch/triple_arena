@@ -82,8 +82,8 @@ impl<P: Ptr> RenderNode<P> {
             input_points.push(((center_x, wy), edge.to, edge.i));
             x_progression += this_wx + separation;
         }
-        // we need `center_x` for the input points, but do not need any height if all
-        // the strings are empty
+        // we need `center_x` for the input points, but do not need any height
+        // if all the strings are empty
         if sources.iter().any(|edge| !edge.s.is_empty()) {
             wy += INPUT_FONT_WY;
         }

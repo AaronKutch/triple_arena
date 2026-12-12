@@ -87,10 +87,15 @@ coverage:
 clean:
   {{cargo}} clean
 
-# Print the nix shell's PATH, for VSCode for instance you can add this to get rust-analyzer to work:
-# `"rust-analyzer.cargo.extraEnv": {"NIX_PROFILES": "/nix/var/nix/profiles/default ${userHome}/.nix-profile", "PATH": "..."},`
+# Print the nix shell's PATH and then the rust-analyzer path (run this within the desired
+# nix shell), for VSCode for instance you can add this to get rust-analyzer to work consistently:
+# `"rust-analyzer.cargo.extraEnv": {"NIX_PROFILES": "/nix/var/nix/profiles/default ${userHome}/.nix-profile",
+# "PATH": "<output of printenv PATH>"},
+# "rust-analyzer.server.extraEnv": <copy the same value as "rust-analyzer.cargo.extraEnv">,
+# "rust-analyzer.server.path": "<output of command -v rust-analyzer>",`
 ra_path:
-  nix develop .#nightly --command printenv PATH
+  printenv PATH
+  command -v rust-analyzer
 
 # equivalent to `rustup doc`
 std_doc:

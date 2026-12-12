@@ -234,8 +234,8 @@ impl<P: Ptr, T, B: ArenaBacking> DirectArena<P, T, B> {
     pub fn get_inx_unwrap(&self, p: P::Inx) -> &T {
         match self.m.get(from_checked_ptr::<P>(p)) {
             Some(Allocated(_, t)) => t,
-            // if we use `panic` it induces stack management on every hot path according to the
-            // assembly
+            // if we use `panic` it induces stack management on every hot path
+            // according to the assembly
             _ => unreachable!(), /* panic!("get_inx_unwrap of unallocated entry"), */
         }
     }

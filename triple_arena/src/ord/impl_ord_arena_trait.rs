@@ -115,9 +115,9 @@ impl<P: Ptr, T, B: ArenaBacking> ArenaTrait<P, T> for SimpleOrdArena<P, T, B> {
         struct Rebalance<'a, P: Ptr, T, B: ArenaBacking>(&'a mut SimpleOrdArena<P, T, B>);
         impl<P: Ptr, T, B: ArenaBacking> Drop for Rebalance<'_, P, T, B> {
             fn drop(&mut self) {
-                // this is the precondition for the rebalance, and doing it here rather
-                // than in the `map` closure also covers the entries that `map` did not
-                // reach
+                // this is the precondition for the rebalance, and doing it here
+                // rather than in the `map` closure also covers the entries that
+                // `map` did not reach
                 for node in self.0.a.vals_mut() {
                     node.p_back = None;
                     node.p_tree0 = None;

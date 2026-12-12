@@ -43,19 +43,19 @@ impl<P: Ptr, T, B: ArenaBacking> ArenaTrait<P, T> for DirectArena<P, T, B> {
     }
 
     fn reallocate_min_capacity(&mut self, min_capacity: usize) -> Result<(), ReallocationError> {
-        // so that capacity on the end is not used up by unallocated slots, but only
-        // pop off exactly what is needed, so that direct insertion doesn't have to add
-        // back in free slots
+        // so that capacity on the end is not used up by unallocated slots, but
+        // only pop off exactly what is needed, so that direct insertion doesn't
+        // have to add back in free slots
         let excess = self.m.len().saturating_sub(min_capacity);
         self.pop_free_end_slots(excess);
-        // using `max_index` because we are dealing with a plain `usize` and testing for
-        // linearity, this equivalently does the check that `P::Inx::try_from_usize`
-        // would succeed.
+        // using `max_index` because we are dealing with a plain `usize` and
+        // testing for linearity, this equivalently does the check that
+        // `P::Inx::try_from_usize` would succeed.
         if let Some(max) = P::Inx::max_index()
             && min_capacity > max.get()
         {
-            // this is not a max capacity concern (according to the `max_capacity` kind of
-            // maximum)
+            // this is not a max capacity concern (according to the
+            // `max_capacity` kind of maximum)
             return Err(ReallocationError::AllocError);
         }
         self.m.reallocate_min_capacity(min_capacity)
@@ -175,10 +175,10 @@ impl<P: Ptr, T, B: ArenaBacking> ArenaTrait<P, T> for DirectArena<P, T, B> {
             }
             i = i.checked_add(1).unwrap();
         }
-        // In this case we do actually want to pop off free end slots, because the
-        // compression should also occur with direct insertion indexes reducing in size
-        // (or at least compression should be rare), and we want to reduce the number of
-        // slots that advancers need to traverse
+        // In this case we do actually want to pop off free end slots, because
+        // the compression should also occur with direct insertion indexes
+        // reducing in size (or at least compression should be rare), and we
+        // want to reduce the number of slots that advancers need to traverse
         self.pop_free_end_slots(usize::MAX);
         InvalidationOption::Success(())
     }
@@ -252,14 +252,14 @@ impl<P: Ptr, T, B: ArenaBacking> ArenaCloneFromWith<P, T> for DirectArena<P, T, 
             // max capacity is tested here
             self.reallocate_min_capacity(raw_last.get())?;
         }
-        // start modifying after the fallible points that we can reasonably deal with
-        // REF(zero_before_drop)
+        // start modifying after the fallible points that we can reasonably deal
+        // with REF(zero_before_drop)
         self.len = 0;
         self.m.clear();
-        // maintain invariants even with bad behavior, and increment `len` at the right
-        // moment. The last thing pushed is always an allocated slot, so nothing has to
-        // be popped off the end afterwards, and a `map` that unwinds can only leave
-        // behind free slots that are valid to keep.
+        // maintain invariants even with bad behavior, and increment `len` at
+        // the right moment. The last thing pushed is always an allocated slot,
+        // so nothing has to be popped off the end afterwards, and a `map` that
+        // unwinds can only leave behind free slots that are valid to keep.
         let mut adv = source.advancer();
         while let Some(p) = adv.advance(source) {
             let Some(raw) = P::Inx::try_into_usize(p.inx()) else {

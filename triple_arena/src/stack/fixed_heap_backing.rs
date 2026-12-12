@@ -42,7 +42,8 @@ pub struct NonZeroInxBoxedSlicePushEntry<'a, T> {
 impl<'a, T> NonZeroInxGenericStackPushEntryTrait<'a, T> for NonZeroInxBoxedSlicePushEntry<'a, T> {
     fn inx(&self) -> NonZeroUsize {
         // note this assumes that `push` is the only other mutable function
-        // Safety: overflow from pushing was checked for before creating the entry
+        // Safety: overflow from pushing was checked for before creating the
+        // entry
         unsafe { NonZeroUsize::new_unchecked(self.this.len.wrapping_add(1)) }
     }
 
@@ -80,15 +81,17 @@ unsafe impl<T> NonZeroInxGenericStack<T> for NonZeroInxBoxedSlice<T> {
         let mut v = Vec::new();
         v.try_reserve(min_capacity).map_err(|_| AllocError)?;
         let capacity = if size_of::<T>() == 0 {
-            // `Vec` always has a capacity of `usize::MAX` when `T` is a ZST, I would
-            // normally say follow it, however I think the best approach in this specific
-            // context with a fixed capacity boxed slice is to follow what was asked for
+            // `Vec` always has a capacity of `usize::MAX` when `T` is a ZST, I
+            // would normally say follow it, however I think the best approach
+            // in this specific context with a fixed capacity boxed slice is to
+            // follow what was asked for
             min_capacity
         } else {
             v.capacity()
         };
-        // Safety: `capacity <= v.capacity()`, and every `MaybeUninit<T>` is initialized
-        // in the sense that any bit pattern is a valid value of the type
+        // Safety: `capacity <= v.capacity()`, and every `MaybeUninit<T>` is
+        // initialized in the sense that any bit pattern is a valid value of the
+        // type
         unsafe {
             v.set_len(capacity);
         }
@@ -159,8 +162,8 @@ unsafe impl<T> NonZeroInxGenericStack<T> for NonZeroInxBoxedSlice<T> {
 
     fn pop(&mut self) -> Option<T> {
         self.len = self.len.checked_sub(1)?;
-        // Safety: we initialized the entry at what is now `self.len`, and we return it
-        // without running drop code
+        // Safety: we initialized the entry at what is now `self.len`, and we
+        // return it without running drop code
         unsafe {
             Some(
                 mem::replace(self.v.get_unchecked_mut(self.len), MaybeUninit::uninit())
@@ -172,9 +175,9 @@ unsafe impl<T> NonZeroInxGenericStack<T> for NonZeroInxBoxedSlice<T> {
     fn clear(&mut self) {
         // REF(zero_before_drop)
         let len = mem::replace(&mut self.len, 0);
-        // Safety: everything up to `len` was initialized, and is dropped exactly once.
-        // `drop_in_place` on a slice keeps dropping the remaining elements if one of
-        // the drops panics, so they are not leaked either.
+        // Safety: everything up to `len` was initialized, and is dropped
+        // exactly once. `drop_in_place` on a slice keeps dropping the remaining
+        // elements if one of the drops panics, so they are not leaked either.
         unsafe {
             let to_drop: *mut [T] =
                 self.v.get_unchecked_mut(..len) as *mut [MaybeUninit<T>] as *mut [T];

@@ -15,7 +15,7 @@ We do not have a "clear_and_shrink" function or something that might imply reduc
 
 Some collections have `try_*` functions for reasons unrelated to capacity, we use `*_within_capacity` to completely avoid ambiguity.
 
-"reallocate_min_capacity" is the best name I could come up with, the fact that it is a minimum must be encoded in the name. Maybe I should have named it "reallocate_with_min_capacity" but I think we make a terseness exception, also the "min" could be as "minimize" to reference its ability to shrink. We don't need "try_*" since in any universe allocation is infallible and allocator v2 does this. Note there are concievable defragmentation cases where an implementor and allocator would make `min_capacity == self.len()` not a no-op.
+"reallocate_min_capacity" is the best name I could come up with, the fact that it is a minimum must be encoded in the name. Maybe I should have named it "reallocate_with_min_capacity" but I think we make a terseness exception, also the "min" could be as "minimize" to reference its ability to shrink. We don't need "try_*" since in any universe allocation is fallible and allocator v2 does this. Note there are concievable defragmentation cases where an implementor and allocator would make `min_capacity == self.len()` not a no-op.
 
 I would consider things like `fn is_full(&self) -> bool {self.len() == self.max_capacity()}`, but there is still too high of a chance for assuming alternatives like `self.len() == self.capacity()` based on context, minimize the functions we have access to
 
@@ -163,8 +163,8 @@ pub unsafe trait NonZeroInxGenericStack<T>: Sized {
         let entry = self.entry_push_within_capacity()?;
         let inx = entry.inx();
         entry.push(t);
-        // Safety: this is accessing the element just after it was inserted, and using
-        // the correct index
+        // Safety: this is accessing the element just after it was inserted, and
+        // using the correct index
         unsafe { Ok((inx, self.get_unchecked_mut(inx))) }
     }
 
@@ -178,8 +178,8 @@ pub unsafe trait NonZeroInxGenericStack<T>: Sized {
         let entry = self.entry_push_reallocating()?;
         let inx = entry.inx();
         entry.push(t);
-        // Safety: this is accessing the element just after it was inserted, and using
-        // the correct index
+        // Safety: this is accessing the element just after it was inserted, and
+        // using the correct index
         unsafe { Ok((inx, self.get_unchecked_mut(inx))) }
     }
 
@@ -196,8 +196,8 @@ pub unsafe trait NonZeroInxGenericStack<T>: Sized {
     fn push(&mut self, t: T) -> (NonZeroUsize, &mut T) {
         // TODO it would be nice if Rust had a way to mark functions such that
         // downstream uses would warn if downstream assertions (something like
-        // `clippy::cast_possible_wrap` but not just lexical and something more general
-        // that guards against other fallible things in the language)
+        // `clippy::cast_possible_wrap` but not just lexical and something more
+        // general that guards against other fallible things in the language)
         self.push_reallocating(t)
             .expect("`NonZeroInxGenericStack::push_reallocating` failed")
     }
@@ -232,8 +232,8 @@ pub unsafe trait NonZeroInxGenericStack<T>: Sized {
             }
             self.reallocate_min_capacity(next)?;
         }
-        // an error shouldn't happen, but if it does it is logically the allocator's
-        // fault
+        // an error shouldn't happen, but if it does it is logically the
+        // allocator's fault
         self.entry_push_within_capacity()
             .map_err(|NotWithinCapacityError| ReallocationError::AllocError)
     }
@@ -308,10 +308,10 @@ pub unsafe trait NonZeroInxGenericStack<T>: Sized {
         &mut self,
         indices: [NonZeroUsize; N],
     ) -> Result<[&mut T; N], GetDisjointMutError> {
-        // Adapted from the Rust slice source code. Normally I would want to optimize
-        // for a common case of passing indexes in an ordered fashion so that the
-        // comparisons could be `O(n)`, but in the case of arenas this makes more sense.
-        // We have the unchecked variation anyways
+        // Adapted from the Rust slice source code. Normally I would want to
+        // optimize for a common case of passing indexes in an ordered fashion
+        // so that the comparisons could be `O(n)`, but in the case of arenas
+        // this makes more sense. We have the unchecked variation anyways
         for (i, idx) in indices.iter().enumerate() {
             // only safe with one-indexing
             if idx.get() > self.len() {

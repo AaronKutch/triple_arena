@@ -55,7 +55,8 @@ pub enum LinkInsertKind<P: Ptr> {
         next_to: P::Inx,
         prev_to: P::Inx,
     },
-    // (named bridge because 3 links are involved, "connect" only involves interlinks)
+    // (named bridge because 3 links are involved, "connect" only involves
+    // interlinks)
     /// Insert a link as a bridge in between the end and start of chains. If
     /// this is the end and start of the same chain, this creates a unified
     /// cyclic chain. If this is the end and start of different chains, this
@@ -79,7 +80,8 @@ pub(crate) enum LinkInsertInxKind<P: Ptr> {
     ChainStartInx(P::Inx),
     NextToInx(P::Inx),
     PrevToInx(P::Inx),
-    // `AtInterlinkInx` and `BridgeInx` unify for the purposes of a verified entry insertion
+    // `AtInterlinkInx` and `BridgeInx` unify for the purposes of a verified
+    // entry insertion
     InternalConnect { next_to: P::Inx, prev_to: P::Inx },
 }
 
@@ -175,8 +177,9 @@ pub trait ChainArenaTrait<P: Ptr, T>: ArenaTrait<P, T> {
         kind: LinkInsertKind<P>,
     ) -> Result<Self::InsertionEntry<'_>, ChainInsertionError> {
         if self.len() == self.capacity() {
-            // REF(insertion_idempotency) check the link requirement before growing
-            // anything, dropping the entry if there turned out to be capacity anyways
+            // REF(insertion_idempotency) check the link requirement before
+            // growing anything, dropping the entry if there turned out to be
+            // capacity anyways
             match self.entry_insert_within_capacity(kind) {
                 Ok(_) | Err(ChainInsertionError::NotWithinCapacity) => (),
                 Err(e) => return Err(e),
@@ -254,8 +257,9 @@ pub trait ChainArenaTrait<P: Ptr, T>: ArenaTrait<P, T> {
     fn are_neighbors(&self, p_prev: P, p_next: P) -> bool {
         if let Some(link) = self.get_link_no_gen(p_prev) {
             if let Some(p) = link.next() {
-                // if equal, the link at `p_next.inx()` must implicitly exist because of
-                // invariants, but `p_next` can still have an invalid generation
+                // if equal, the link at `p_next.inx()` must implicitly exist
+                // because of invariants, but `p_next` can still have an invalid
+                // generation
                 (p == p_next.inx()) && self.contains(p_next)
             } else {
                 false
@@ -270,7 +274,8 @@ pub trait ChainArenaTrait<P: Ptr, T>: ArenaTrait<P, T> {
     fn are_neighbors_inx(&self, p_prev: P::Inx, p_next: P::Inx) -> bool {
         if let Some((_, link)) = self.get_inx_link_no_gen(p_prev) {
             if let Some(p) = link.next() {
-                //  if equal,`p_next` must implicitly exist because of invariants
+                //  if equal,`p_next` must implicitly exist because of
+                // invariants
                 p == p_next
             } else {
                 false

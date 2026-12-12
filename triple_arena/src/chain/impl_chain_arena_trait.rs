@@ -105,7 +105,8 @@ impl<P: Ptr, T, B: ArenaBacking> ArenaTrait<P, T> for ChainArena<P, T, B> {
             self.a.set_generation(P::Gen::two());
             InvalidationOption::Success(())
         } else {
-            // follow what `clear` does, and let the rest of the function canonicalize
+            // follow what `clear` does, and let the rest of the function
+            // canonicalize
             if self.is_empty() {
                 InvalidationOption::Success(())
             } else {
@@ -139,8 +140,9 @@ impl<P: Ptr, T, B: ArenaBacking> ArenaTrait<P, T> for ChainArena<P, T, B> {
             }
             if i != j {
                 if !slcc {
-                    // Update the interlinks pointing at us. The slot at `i` is always
-                    // free here, so a neighbor can never be what the move overwrites.
+                    // Update the interlinks pointing at us. The slot at `i` is
+                    // always free here, so a neighbor can never be what the
+                    // move overwrites.
                     if let Some(p) = prev_next.0 {
                         this.0.get_inx_mut_unwrap(p).prev_next.1 = Some(p_inx_new);
                     }
@@ -158,8 +160,8 @@ impl<P: Ptr, T, B: ArenaBacking> ArenaTrait<P, T> for ChainArena<P, T, B> {
             }
             i = i.checked_add(1).unwrap();
         }
-        // avoid extra `O(n)` search in canonicalization since there are no free slots
-        // in the middle
+        // avoid extra `O(n)` search in canonicalization since there are no free
+        // slots in the middle
         this.cancel();
         self.a.remove_free_end_slots();
         // we were relying on the drop to fix this
@@ -189,8 +191,8 @@ impl<P: Ptr, T, B: ArenaBacking> DisjointableArenaTrait<P, T> for ChainArena<P, 
 impl<P: Ptr, T, B: ArenaBacking> CompactArenaTrait<P, T> for ChainArena<P, T, B> {}
 
 pub struct ChainArenaInsertEntry<'a, P: Ptr, T, B: ArenaBacking> {
-    // REF(insertion_idempotency) we drop the entry when constructing this and are relying on
-    // idempotency
+    // REF(insertion_idempotency) we drop the entry when constructing this and
+    // are relying on idempotency
     a: &'a mut ChainArena<P, T, B>,
     // the `Ptr` of the new link when inserted
     p: P,
@@ -469,13 +471,13 @@ impl<P: Ptr, T, B: ArenaBacking> ChainArenaTrait<P, T> for ChainArena<P, T, B> {
         };
         let new_gen = self.a.generation();
 
-        // with this method, we do the same thing as normal compression, except that
-        // every time we encounter a new chain, we iterate to find the start of the
-        // chain (or discover that it is cyclic), and then starting from the start
-        // link (or from the earliest index link if cyclic), we move that entire chain
-        // to be in order compressed at `i` incrementing, swapping entries (and
-        // preserving interlinks) if there was an allocation at `i` that we can't deal
-        // with yet.
+        // with this method, we do the same thing as normal compression, except
+        // that every time we encounter a new chain, we iterate to find the
+        // start of the chain (or discover that it is cyclic), and then starting
+        // from the start link (or from the earliest index link if cyclic), we
+        // move that entire chain to be in order compressed at `i` incrementing,
+        // swapping entries (and preserving interlinks) if there was an
+        // allocation at `i` that we can't deal with yet.
 
         // we are moving from `j` to `i`
         let mut i = NonZeroUsize::new(1).unwrap();
@@ -485,8 +487,8 @@ impl<P: Ptr, T, B: ArenaBacking> ChainArenaTrait<P, T> for ChainArena<P, T, B> {
                 break;
             }
             if let Allocated(_, init_link) = self.a.m.get(init_j).unwrap() {
-                // found lowest index link of a chain, time to find the start of the chain or
-                // discover cyclicity
+                // found lowest index link of a chain, time to find the start of
+                // the chain or discover cyclicity
                 let p_init = from_checked_raw::<P>(init_j);
                 let mut target = p_init;
                 let mut prev = init_link.prev();
@@ -499,8 +501,9 @@ impl<P: Ptr, T, B: ArenaBacking> ChainArenaTrait<P, T> for ChainArena<P, T, B> {
                     prev = self.a.get_inx_unwrap(p).prev();
                 }
 
-                // start compressing the chain starting from `target` moving in the `Link::next`
-                // direction, swapping to get other nodes out of the way when necessary.
+                // start compressing the chain starting from `target` moving in
+                // the `Link::next` direction, swapping to get other nodes out
+                // of the way when necessary.
                 let i_first = from_checked_raw::<P>(i);
                 loop {
                     if i == from_checked_ptr::<P>(target) {
@@ -514,15 +517,17 @@ impl<P: Ptr, T, B: ArenaBacking> ChainArenaTrait<P, T> for ChainArena<P, T, B> {
                             break;
                         };
                         target = next;
-                        // the sentinel for a cyclic chain having come all the way around has to be
-                        // where the first link of the chain is moved to and not where it started
+                        // the sentinel for a cyclic chain having come all the
+                        // way around has to be where the first link of the
+                        // chain is moved to and not where it started
                         if target == i_first {
                             break;
                         }
                     }
-                    // we need to handle the SLCC case, also it is possible for the replaced node to
-                    // be the next node on the same chain, update the interlinks pointing to the
-                    // current link and replaced link before doing any replacement
+                    // we need to handle the SLCC case, also it is possible for
+                    // the replaced node to be the next node on the same chain,
+                    // update the interlinks pointing to the current link and
+                    // replaced link before doing any replacement
                     let p_inx_new = from_checked_raw::<P>(i);
                     let raw_target = from_checked_ptr::<P>(target);
                     let Allocated(_, link) = self.a.m.get(raw_target).unwrap() else {

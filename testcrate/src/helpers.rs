@@ -163,14 +163,15 @@ pub fn fuzz_fill_inst(
         // randomly sort
         blank_insts.swap(i, (rng.next_u64() as usize) % len);
     }
-    // play the blank instructions to make sure we never try remove from an empty
-    // arena
+    // play the blank instructions to make sure we never try remove from an
+    // empty arena
     let mut sim_len = repr.len();
     for i in 0..len {
         if blank_insts[i] {
             sim_len += 1;
         } else if sim_len == 0 {
-            // need to bring forward an insertion to avoid removing or changing the sums
+            // need to bring forward an insertion to avoid removing or changing
+            // the sums
             let mut found = false;
             for j in i..len {
                 if blank_insts[j] {
@@ -193,8 +194,8 @@ pub fn fuzz_fill_inst(
     );
 
     let mut insts = vec![];
-    // now simulate so that we can remove from both old elements and newly inserted
-    // elements without running into problems
+    // now simulate so that we can remove from both old elements and newly
+    // inserted elements without running into problems
     let mut repr_sim = repr.to_owned();
     for inst in blank_insts {
         if inst {
@@ -237,14 +238,15 @@ pub fn fuzz_fill_inst_bench(
         // randomly sort
         blank_insts.swap(i, (rng.next_u64() as usize) % len);
     }
-    // play the blank instructions to make sure we never try remove from an empty
-    // arena
+    // play the blank instructions to make sure we never try remove from an
+    // empty arena
     let mut sim_len = repr.len();
     for i in 0..len {
         if blank_insts[i] {
             sim_len += 1;
         } else if sim_len == 0 {
-            // need to bring forward an insertion to avoid removing or changing the sums
+            // need to bring forward an insertion to avoid removing or changing
+            // the sums
             let mut found = false;
             for j in i..len {
                 if blank_insts[j] {
@@ -267,14 +269,14 @@ pub fn fuzz_fill_inst_bench(
     );
 
     let mut insts = vec![];
-    // now simulate so that we can remove from both old elements and newly inserted
-    // elements without running into problems
+    // now simulate so that we can remove from both old elements and newly
+    // inserted elements without running into problems
     let mut repr_sim = repr.to_owned();
     let mut key = (u128::from(rng.next_u64()) << 64) | u128::from(rng.next_u64());
     for inst in blank_insts {
         if inst {
-            // split up the key by alternating bits to make sure the whole thing is being
-            // compared against and branch prediction does not get lazy
+            // split up the key by alternating bits to make sure the whole thing
+            // is being compared against and branch prediction does not get lazy
             let val = OrdPair::new(
                 key,
                 (u128::from(rng.next_u64()) << 64) | u128::from(rng.next_u64()),

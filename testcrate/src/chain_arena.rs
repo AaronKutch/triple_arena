@@ -154,7 +154,8 @@ fn check_canonical_layout<P: Ptr, A: ChainArenaTrait<P, Cd<()>>>(
             match link.next() {
                 // the end of an acyclic chain
                 None => break,
-                // the end of a cyclic chain, which wraps to the start of the run
+                // the end of a cyclic chain, which wraps to the start of the
+                // run
                 Some(next) if next == ptrs[chain_start].inx() => break,
                 Some(next) => {
                     ensure_eq!(next, ptrs.get(i.checked_add(1).stack()?).stack()?.inx());
@@ -267,8 +268,8 @@ fn m_insert<P: Ptr>(b: &mut Model<P>, k: Ck<()>, p: P, expect: &Expect) {
         Expect::Normal(prev, next) => (*prev, *next),
     };
     b.insert(k, TLink { p, prev, next });
-    // the other side of each interlink, note that this handles the cases where a
-    // neighbor is the new link itself
+    // the other side of each interlink, note that this handles the cases where
+    // a neighbor is the new link itself
     if let Some(prev) = prev {
         m_set_next(b, prev, Some(k));
     }
@@ -301,8 +302,8 @@ fn rand_kind<P: Ptr, A: CompactArenaTrait<P, Cd<()>> + ChainArenaTrait<P, Cd<()>
         }
     }
     let p0 = rand_p(rng, a, b);
-    // half of the time this is the actual next link of `p0`, which is what makes
-    // `AtInterlink` and `Bridge` reach their success cases often
+    // half of the time this is the actual next link of `p0`, which is what
+    // makes `AtInterlink` and `Bridge` reach their success cases often
     let p1 = if rng.next_bool()
         && let Some(k) = key_of(a, p0)
         && let Some(next) = m_next(b, k)
@@ -396,13 +397,13 @@ fn try_chain_insert<
         None
     };
     if how.is_panicking() && capacity_err.is_some() {
-        // these would panic, and the parallel fallible functions already cover the
-        // error paths
+        // these would panic, and the parallel fallible functions already cover
+        // the error paths
         return Ok(());
     }
     if matches!(expect, Expect::Fail) {
-        // the link requirement is checked before any capacity is used, so it takes
-        // priority over what the capacity is doing
+        // the link requirement is checked before any capacity is used, so it
+        // takes priority over what the capacity is doing
         let res = match how {
             How::WithinCapacity | How::Panicking => a
                 .insert_within_capacity(kind, cd_gen.new_cd().1)
@@ -478,7 +479,8 @@ fn try_chain_insert<
             ensure!(!a.contains(p));
             ensure_eq!(a.len(), len);
             ensure_eq!(a.capacity(), cap);
-            // and the chain that the entry was going to attach to was not touched
+            // and the chain that the entry was going to attach to was not
+            // touched
             check_model(a, b).stack()?;
             return Ok(());
         }
@@ -553,8 +555,8 @@ pub fn fuzz<
     mut check_invariants: impl FnMut(&mut A) -> Result<(), StackedError>,
     // set iff `SetMaxCapacity` is implemented
     set_max_capacity: Option<fn(&mut A, usize) -> Result<(), MaxCapacityReductionError>>,
-    // `ChainArena::clone_from_with` is inherent and needs a concrete chain arena on
-    // both sides, so both directions are passed in
+    // `ChainArena::clone_from_with` is inherent and needs a concrete chain
+    // arena on both sides, so both directions are passed in
     clone_to_a1: fn(
         &mut ChainArena<P, Cd<D1>, B1>,
         &A,
@@ -613,8 +615,8 @@ pub fn fuzz<
 
         meta.i = i;
         meta.op_inx = rng.index_inclusive(1023);
-        // note: insertions and removals are balanced except for clears which we make
-        // rare
+        // note: insertions and removals are balanced except for clears which we
+        // make rare
         match meta.op_inx {
             0..250 => common_compact_fuzz_step250(
                 rng,
@@ -630,7 +632,8 @@ pub fn fuzz<
             )
             .stack()?,
             250..500 => {
-                // all of the insertion functions with all of the `LinkInsertKind`s
+                // all of the insertion functions with all of the
+                // `LinkInsertKind`s
                 let kind = rand_kind(rng, a, &b);
                 let how = match rng.index_inclusive(5) {
                     0 => How::WithinCapacity,
@@ -780,8 +783,8 @@ pub fn fuzz<
                 } else {
                     (gen_invalid(rng, a), None)
                 };
-                // half of the time use the actual next link, so that the true case is
-                // reached often
+                // half of the time use the actual next link, so that the true
+                // case is reached often
                 let (p1, k1) = if rng.next_bool()
                     && let Some(k0) = k0
                     && let Some(next) = m_next(&b, k0)
@@ -797,8 +800,9 @@ pub fn fuzz<
                     _ => false,
                 };
                 ensure_eq!(a.are_neighbors(p0, p1), expected);
-                // the index version additionally accepts a stale generation on either
-                // side, which only differs when the index does hold a link
+                // the index version additionally accepts a stale generation on
+                // either side, which only differs when the index does hold a
+                // link
                 let expected_inx = match (key_of_inx(a, p0.inx()), key_of_inx(a, p1.inx())) {
                     (Some(k0), Some(k1)) => m_next(&b, k0) == Some(k1),
                     _ => false,
@@ -814,8 +818,8 @@ pub fn fuzz<
                 };
                 match rng.index_inclusive(2) {
                     0 => {
-                        // connect, where `p1` is invalid independently of `p0` so that
-                        // the short circuit on either side is reached
+                        // connect, where `p1` is invalid independently of `p0`
+                        // so that the short circuit on either side is reached
                         let (p1, k1) = if rng.index_inclusive(3) != 0
                             && let Some((k, t)) = b.get_rand(rng)
                         {
@@ -866,8 +870,8 @@ pub fn fuzz<
                 } else {
                     (gen_invalid(rng, a), None)
                 };
-                // often use a link from the same chain, which is what splits and merges
-                // cycles
+                // often use a link from the same chain, which is what splits
+                // and merges cycles
                 let (p1, k1) = if rng.next_bool()
                     && let Some(k0) = k0
                     && let Some(next) = m_next(&b, k0)
@@ -887,8 +891,8 @@ pub fn fuzz<
                 };
                 ensure_eq!(a.exchange_next(p0, p1).is_some(), expected.is_some());
                 if let Some((k0, k1, d0, d1)) = expected {
-                    // this has to follow the same order that the arena uses, because
-                    // the links can alias each other
+                    // this has to follow the same order that the arena uses,
+                    // because the links can alias each other
                     m_set_next(&mut b, k0, Some(d1));
                     m_set_next(&mut b, k1, Some(d0));
                     m_set_prev(&mut b, d0, Some(k1));
@@ -937,7 +941,8 @@ pub fn fuzz<
                     let p_init = t.p;
                     let expected = m_chain(&b, k);
                     let mut i = 0;
-                    // the whole chain is removed even though only part is iterated
+                    // the whole chain is removed even though only part is
+                    // iterated
                     let stop_at = rng.index_inclusive(expected.len());
                     {
                         let mut drain = a.drain_chain(p_init).stack()?;
@@ -959,8 +964,9 @@ pub fn fuzz<
                     for k in expected {
                         b.remove_key(k).stack()?;
                     }
-                    // the links that were spliced out of other chains are gone, and the
-                    // model has no dangling keys because whole chains are removed
+                    // the links that were spliced out of other chains are gone,
+                    // and the model has no dangling keys because whole chains
+                    // are removed
                     for (_, t) in b.iter() {
                         ensure!(t.prev.map(|k| b.get(k).is_some()).unwrap_or(true));
                     }
@@ -1041,8 +1047,9 @@ pub fn fuzz<
                     );
                 }
             }
-            // these are mainly tested in `multi_chain_arena`, but we want them here to test if
-            // `self.m.len()` and `self.m.capacity()` detachments cause issues
+            // these are mainly tested in `multi_chain_arena`, but we want them
+            // here to test if `self.m.len()` and `self.m.capacity()`
+            // detachments cause issues
             1017 => {
                 // clone_to_a1
 
@@ -1066,8 +1073,8 @@ pub fn fuzz<
             1018 => {
                 // clone_from_a1
 
-                // `a1` was unlimited, `a` can be limited and grow capacity and run into
-                // changed limits
+                // `a1` was unlimited, `a` can be limited and grow capacity and
+                // run into changed limits
 
                 if rng.next_bool() {
                     // add a high `Ptr` for fixed capacity cases to deal with
@@ -1247,8 +1254,8 @@ pub fn fuzz<
             1023 => {
                 // with_min_capacity and the `Drop` impl
                 b.clear();
-                // note that we bypass max capacity limits since they are set to begin with in
-                // some cases from this function
+                // note that we bypass max capacity limits since they are set to
+                // begin with in some cases from this function
 
                 // could succeed for ZSTs
                 ensure_eq!(
@@ -1436,14 +1443,14 @@ pub fn fuzz_multi_chain_arena<P: Ptr>(
         fuzz_multi_chain_arena_step(rng, &mut a1, &mut g1, &mut b1, cd_gen1).stack()?;
         max_len = max(max_len, a0.len());
         match rng.index_inclusive(1023) {
-            // do no major operations most of the time, rack up some random chain
-            // building in the steps above
+            // do no major operations most of the time, rack up some random
+            // chain building in the steps above
             0..800 => (),
             800..850 => {
                 let len = b1.len();
                 let snapshot1 = snapshot(&a1);
-                // don't set to just anything, don't want to cause the fuzzer to never hit
-                // overflow
+                // don't set to just anything, don't want to cause the fuzzer to
+                // never hit overflow
                 let transfer_generation = PtrGen::generational_inc(a1.generation()).0;
                 b0.clear();
                 recaster.clone_from_with(&a1, |_, _| P::invalid()).unwrap();

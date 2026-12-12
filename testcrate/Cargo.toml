@@ -23,10 +23,12 @@ serde_support = ["triple_arena/serde_support"]
 [dependencies]
 clap = { workspace = true }
 expect-test = { workspace = true }
-postcard = { workspace = true }
 rand_xoshiro = { workspace = true }
-ron = { workspace = true }
 stacked_errors = { workspace = true }
 star_rng = { workspace = true }
 triple_arena = { workspace = true }
 triple_arena_render = { workspace = true, optional = true }
+
+[dev-dependencies]
+postcard = { workspace = true }
+ron = { workspace = true }

@@ -243,8 +243,8 @@ fn check_finds<P: Ptr, B: ArenaBacking>(
         None => ensure!(b.is_empty()),
     }
 
-    // the linear versions have to agree on everything except which of a group of
-    // equal keys they land on
+    // the linear versions have to agree on everything except which of a group
+    // of equal keys they land on
     let num = rng.index_inclusive(4);
     let p_init = if let Some((_, e)) = b.get_rand(rng)
         && rng.next_bool()
@@ -467,10 +467,11 @@ fn rand_kind<P: Ptr, B: ArenaBacking>(
         }
         5 => {
             let direction = rand_direction(rng);
-            // a valid target most of the time so that the deterministic positions
-            // get reached, and the empty arena always ends up failing. Note that
-            // the manual kind resolves the target without a generation check, so
-            // this has to go by whether the slot is allocated at all.
+            // a valid target most of the time so that the deterministic
+            // positions get reached, and the empty arena always ends up
+            // failing. Note that the manual kind resolves the target without a
+            // generation check, so this has to go by whether the slot is
+            // allocated at all.
             let p_target = if let Some((_, e)) = b.get_rand(rng)
                 && (rng.index_inclusive(7) != 0)
             {
@@ -633,8 +634,8 @@ fn try_ord_insert<P: Ptr, B: ArenaBacking>(
         None
     };
     if how.is_panicking() && capacity_err.is_some() {
-        // these would panic, and the parallel fallible functions already cover the
-        // error paths
+        // these would panic, and the parallel fallible functions already cover
+        // the error paths
         return Ok(());
     }
     if matches!(expect, Expect::Fail) {
@@ -642,8 +643,8 @@ fn try_ord_insert<P: Ptr, B: ArenaBacking>(
             // these cannot reach a failed requirement
             return Ok(());
         }
-        // the ordering requirement is checked before any capacity is used, so it
-        // takes priority over what the capacity is doing
+        // the ordering requirement is checked before any capacity is used, so
+        // it takes priority over what the capacity is doing
         let res = match how {
             How::EntryWithinCapacity | How::EntryPanicking | How::Cancel => {
                 a.entry_insert_within_capacity(insert_kind).map(|_| ())
@@ -703,9 +704,9 @@ fn try_ord_insert<P: Ptr, B: ArenaBacking>(
                 }
                 _ => a.entry_insert(insert_kind),
             };
-            // the elaborated `Ptr` says whether a replacement is going to happen.
-            // Note that `entry` holds the arena, so this can only be checked
-            // against the model.
+            // the elaborated `Ptr` says whether a replacement is going to
+            // happen. Note that `entry` holds the arena, so this can only be
+            // checked against the model.
             let elaborated = entry.ptr();
             match (elaborated, replaced_range) {
                 (OrdEntryKind::Replacing(p), Some((lo, hi))) => {
@@ -727,8 +728,8 @@ fn try_ord_insert<P: Ptr, B: ArenaBacking>(
                 bail!("expected capacity to be available")
             };
             let p = entry.ptr();
-            // REF(insertion_idempotency) note that there is nothing to undo, the
-            // entry only carries the prepared insertion point
+            // REF(insertion_idempotency) note that there is nothing to undo,
+            // the entry only carries the prepared insertion point
             let _ = entry;
             drop(item);
             match p {
@@ -770,8 +771,8 @@ fn try_ord_insert<P: Ptr, B: ArenaBacking>(
     ensure_eq!(*a.get(p).stack()?.k(), key);
     ensure_eq!(ck(a.get(p).stack()?), k);
     if let Some((lo, hi)) = replaced_range {
-        // a replacement keeps the same slot and generation, and does not change the
-        // length or capacity
+        // a replacement keeps the same slot and generation, and does not change
+        // the length or capacity
         let old = old.stack()?;
         let old_c = ck(&old);
         let i = b.pos_of_ck(old_c).stack()?;
@@ -872,8 +873,8 @@ fn transfer_round_trip<P: Ptr, B: ArenaBacking>(
         let i = fwd.len();
         assert_eq!(o.is_overflow(), g.invalidate());
         let u = o.allow();
-        // `map` is called in key order, and the destination indexes are assigned
-        // in order
+        // `map` is called in key order, and the destination indexes are
+        // assigned in order
         assert_eq!(ck(&u), expected[i].c);
         assert_eq!(q, expected[i].p);
         assert_eq!(PtrInx::try_into_usize(p.inx()).unwrap().get(), i + 1);
@@ -1046,7 +1047,8 @@ pub fn fuzz<P: Ptr, B: ArenaBacking>(
                 .stack()?;
             }
             725..765 => {
-                // `insert_inx_manual_unwrap`, which is only ever given a valid target
+                // `insert_inx_manual_unwrap`, which is only ever given a valid
+                // target
                 let Some((i, e)) = b.get_rand(rng) else {
                     // nothing to target
                     continue;
@@ -1166,8 +1168,8 @@ pub fn fuzz<P: Ptr, B: ArenaBacking>(
                 }
                 ensure_eq!(i, b.len());
                 // The unordered iteration covers exactly the same entries. This
-                // is only checked here and not in `check_model`, because looking
-                // an unordered entry up in the model is `O(n)`.
+                // is only checked here and not in `check_model`, because
+                // looking an unordered entry up in the model is `O(n)`.
                 let mut n = 0usize;
                 for (p, t) in a.iter() {
                     let i = b.pos_of_ck(ck(t)).stack()?;
@@ -1272,8 +1274,8 @@ pub fn fuzz<P: Ptr, B: ArenaBacking>(
                 let keys = key_sequence(a);
                 refresh_model_ptrs(a, &mut b).stack()?;
                 check_canonical_layout(a).stack()?;
-                // the ordering is preserved, which combined with `check_model` at the
-                // top of the loop means the entries did not get shuffled
+                // the ordering is preserved, which combined with `check_model`
+                // at the top of the loop means the entries did not get shuffled
                 ensure_eq!(keys.len(), len);
             }
             1011..1017 => {
@@ -1339,8 +1341,8 @@ pub fn fuzz<P: Ptr, B: ArenaBacking>(
                 b_capacity = a.capacity();
             }
             1023 => {
-                // the rare operations that empty the arena, kept rare so that the
-                // length has time to climb back to the limit
+                // the rare operations that empty the arena, kept rare so that
+                // the length has time to climb back to the limit
                 match rng.index_inclusive(5) {
                     0 => {
                         // drain
@@ -1353,8 +1355,8 @@ pub fn fuzz<P: Ptr, B: ArenaBacking>(
                         b.clear();
                     }
                     1 => {
-                        // drain_ordered, sometimes stopping early so that the `Drop`
-                        // impl has to clear the rest
+                        // drain_ordered, sometimes stopping early so that the
+                        // `Drop` impl has to clear the rest
                         let stop_at = if rng.next_bool() {
                             rng.index_inclusive(len)
                         } else {
@@ -1392,8 +1394,9 @@ pub fn fuzz<P: Ptr, B: ArenaBacking>(
                         }
                     }
                     3 => {
-                        // transferring in a bigger `a1` so that the max capacity
-                        // limits get to reject, and so that the length changes
+                        // transferring in a bigger `a1` so that the max
+                        // capacity limits get to reject, and so that the length
+                        // changes
                         for _ in 0..stats.test_limit {
                             let key = rng.index(KEY_LIMIT as usize).unwrap() as u8;
                             if a1

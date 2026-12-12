@@ -32,7 +32,8 @@ impl<P: Ptr, T, S, B: ArenaBacking> Advancer<SurjectArena<P, T, S, B>> for PtrAd
 
 /// An advancer over the valid `P`s of one surject in a `SurjectArena`
 pub struct SurjectPtrAdvancer<P: Ptr> {
-    // same as for `ChainPtrAdvancer` except we get to assume the chain is cyclic
+    // same as for `ChainPtrAdvancer` except we get to assume the chain is
+    // cyclic
     init: P::Inx,
     ptr: Option<P::Inx>,
     // prevent infinite loops
@@ -84,7 +85,8 @@ impl<P: Ptr, T, S, B: ArenaBacking> Advancer<SurjectArena<P, T, S, B>> for Surje
 pub struct IterSurject<'a, P: Ptr, T, S, B: ArenaBacking> {
     arena: &'a SurjectArena<P, T, S, B>,
     adv: SurjectPtrAdvancer<P>,
-    // the surject is fixed for the whole iteration, so this is looked up only once
+    // the surject is fixed for the whole iteration, so this is looked up only
+    // once
     shared: &'a S,
 }
 
@@ -103,7 +105,7 @@ impl<'a, P: Ptr, T, S, B: ArenaBacking> Iterator for IterSurject<'a, P, T, S, B>
 /// An iterator over `(P, &T, &S)` in a `SurjectArena`
 pub struct Iter<'a, P: Ptr, T, S, B: ArenaBacking> {
     iter: arena_iterators::Iter<'a, P, LinkNoGen<P, SurjectElement<P, T>>, B>,
-    shared_vals: &'a Arena<PtrNoGen<P>, SurjectShared<S>, B>,
+    shared_vals: &'a Arena<PtrNoGen<P>, SurjectShared<P, S>, B>,
 }
 
 impl<'a, P: Ptr, T, S, B: ArenaBacking> Iterator for Iter<'a, P, T, S, B> {

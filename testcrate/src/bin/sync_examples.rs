@@ -284,7 +284,8 @@ fn parse_examples(source: &str, src: &str) -> Result<Vec<Example>, String> {
         let first = i;
         let mut targets = vec![target];
         i = end;
-        // markers on the immediately following lines all apply to the same example
+        // markers on the immediately following lines all apply to the same
+        // example
         while i < lines.len() {
             let Some((next_kind, target, end)) = parse_marker(&lines, i)? else {
                 break;
@@ -303,8 +304,8 @@ fn parse_examples(source: &str, src: &str) -> Result<Vec<Example>, String> {
         let marker_line = first.wrapping_add(1);
         let (label, body) = match kind {
             Kind::Item => {
-                // only attributes and doc comments are allowed between the markers and the
-                // test function
+                // only attributes and doc comments are allowed between the
+                // markers and the test function
                 while i < lines.len() {
                     if lines[i].starts_with("fn ") {
                         break;
@@ -332,8 +333,8 @@ fn parse_examples(source: &str, src: &str) -> Result<Vec<Example>, String> {
                     .next()
                     .unwrap_or_default()
                     .to_owned();
-                // the body ends at the closing brace of the function, which is the only
-                // thing at the start of a line
+                // the body ends at the closing brace of the function, which is
+                // the only thing at the start of a line
                 i = i.wrapping_add(1);
                 let start = i;
                 while (i < lines.len()) && (lines[i] != "}") {
@@ -349,7 +350,8 @@ fn parse_examples(source: &str, src: &str) -> Result<Vec<Example>, String> {
                 (label, body)
             }
             Kind::Rest => {
-                // a marker after this one would be silently copied along with the example
+                // a marker after this one would be silently copied along with
+                // the example
                 if let Some(bad) = lines[i..].iter().position(|line| is_marker(line)) {
                     return Err(format!(
                         "line {}: a `{REST_MARKER}` example is the rest of the file, so no marker \
@@ -473,8 +475,8 @@ fn owner_name(lines: &[String], close: usize) -> Option<String> {
         }
         i = i.wrapping_add(1);
     }
-    // the first identifier after the item keyword, skipping over things like the
-    // `fn` of a `const fn`
+    // the first identifier after the item keyword, skipping over things like
+    // the `fn` of a `const fn`
     let mut after_keyword = false;
     for token in decl
         .split(|c: char| !(c.is_alphanumeric() || (c == '_')))
@@ -534,8 +536,9 @@ fn find_md_blocks(lines: &[String], name: &str) -> Result<Vec<Span>, String> {
                  `rust` block"
             ));
         }
-        // the block ends at the next fence, which has to be a closing one, otherwise
-        // an unclosed block would swallow everything up to the next one
+        // the block ends at the next fence, which has to be a closing one,
+        // otherwise an unclosed block would swallow everything up to the next
+        // one
         let mut close = open.wrapping_add(1);
         loop {
             let never_closed = || format!("the code block marked with `{marker}` is never closed");
@@ -591,8 +594,9 @@ fn run(args: &Args) -> Result<ExitCode, String> {
     }
 
     // group by target file so that files with more than one target is only read
-    // and written once. Repeats of the same name are not a conflict, they are the
-    // ordered code blocks of that one name, so each one records which block it is.
+    // and written once. Repeats of the same name are not a conflict, they are
+    // the ordered code blocks of that one name, so each one records which block
+    // it is.
     let mut groups: Vec<Group> = vec![];
     for example in &examples {
         for target in &example.targets {
@@ -642,10 +646,10 @@ fn run(args: &Args) -> Result<ExitCode, String> {
         let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
         let mut changed = false;
         for (example, target, index) in &group.targets {
-            // the target has to be refound for each example, because splicing in a body
-            // of a different length shifts every line index after it. Splicing never
-            // changes how many blocks a name has or what order they are in, so `index`
-            // stays valid.
+            // the target has to be refound for each example, because splicing
+            // in a body of a different length shifts every line index after it.
+            // Splicing never changes how many blocks a name has or what order
+            // they are in, so `index` stays valid.
             let spans = match group.kind {
                 TargetFile::Rust => find_doc_tests_of(&lines, &target.name),
                 TargetFile::Markdown => find_md_blocks(&lines, &target.name),

@@ -29,7 +29,8 @@ pub struct NonZeroInxVecPushEntry<'a, T> {
 impl<'a, T> NonZeroInxGenericStackPushEntryTrait<'a, T> for NonZeroInxVecPushEntry<'a, T> {
     fn inx(&self) -> NonZeroUsize {
         // note this assumes that `push` is the only other mutable function
-        // Safety: overflow from pushing was checked for before creating the entry
+        // Safety: overflow from pushing was checked for before creating the
+        // entry
         unsafe { NonZeroUsize::new_unchecked(self.this.v.len().wrapping_add(1)) }
     }
 
@@ -81,8 +82,8 @@ unsafe impl<T> NonZeroInxGenericStack<T> for NonZeroInxVec<T> {
 
             // the only stable way to do it
             let mut v = Vec::new();
-            // N.B. we must raise the capacity to at least `self.v.len()`, otherwise the
-            // `append` will try to reallocate internally
+            // N.B. we must raise the capacity to at least `self.v.len()`,
+            // otherwise the `append` will try to reallocate internally
             v.try_reserve(min_capacity.max(self.v.len()))
                 .map_err(|_| ReallocationError::AllocError)?;
             v.append(&mut self.v);

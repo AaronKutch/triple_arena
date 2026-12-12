@@ -283,17 +283,21 @@ impl<P: Ptr, T, B: ArenaBacking> Arena<P, T, B> {
                 }
 
                 let old = if len == raw_inx.get() {
-                    // Special optimization case: if this was the last slot in the stack, pop it off
-                    // without touching the freelist at all. We can't efficiently keep the end
-                    // canonicalized in general if using a one-way freelist (if something in the
-                    // middle is freed before elements to the right are freed, it leads to free
-                    // slots on the end). This decision does make a change in the deterministic
-                    // behavior of this standard arena, but I think it has its own idealness if we
-                    // accept stack lengths within capacities to begin with (which has uninit
-                    // advantages with small lengths in large array capacities, and I _think_ it may
-                    // be necessary to prevent the REF(exponential_double_buffer_blowup) problem).
-                    // If deterministic compatibility needs to be a thing again (and I don't think
-                    // it will ever since we introduced `ArenaDirectInsertTrait` mirror arenas), I
+                    // Special optimization case: if this was the last slot in
+                    // the stack, pop it off without touching the freelist at
+                    // all. We can't efficiently keep the end canonicalized in
+                    // general if using a one-way freelist (if something in the
+                    // middle is freed before elements to the right are freed,
+                    // it leads to free slots on the end). This decision does
+                    // make a change in the deterministic behavior of this
+                    // standard arena, but I think it has its own idealness if
+                    // we accept stack lengths within capacities to begin with
+                    // (which has uninit advantages with small lengths in large
+                    // array capacities, and I _think_ it may be necessary to
+                    // prevent the REF(exponential_double_buffer_blowup)
+                    // problem). If deterministic compatibility needs to be a
+                    // thing again (and I don't think it will ever since we
+                    // introduced `ArenaDirectInsertTrait` mirror arenas), I
                     // don't see it being difficult to follow this case.
                     let Allocated(generation, t) = self.m.pop().unwrap() else {
                         unreachable!()
@@ -370,8 +374,8 @@ impl<P: Ptr, T, B: ArenaBacking> Arena<P, T, B> {
     pub fn get_inx_unwrap(&self, p: P::Inx) -> &T {
         match self.m.get(from_checked_ptr::<P>(p)) {
             Some(Allocated(_, t)) => t,
-            // if we use `panic` it induces stack management on every hot path according to the
-            // assembly
+            // if we use `panic` it induces stack management on every hot path
+            // according to the assembly
             _ => unreachable!(), /* panic!("get_inx_unwrap of unallocated entry"), */
         }
     }
@@ -497,10 +501,10 @@ impl<P: Ptr, T, B: ArenaBacking> Arena<P, T, B> {
         &self.m
     }
 
-    // at the moment we aren't using unsafe operations that would lead this to be
-    // unsound (and may never because of the generics that would be problematic to
-    // make `unsafe`), but messing up the freelist is essentially a memory
-    // corruption issue anyways even if not causing language level UB
+    // at the moment we aren't using unsafe operations that would lead this to
+    // be unsound (and may never because of the generics that would be
+    // problematic to make `unsafe`), but messing up the freelist is essentially
+    // a memory corruption issue anyways even if not causing language level UB
 
     /// Directly returns a mutable reference to the internal backing, for the
     /// purposes of accessing `ArenaBacking`-specific functions
@@ -638,11 +642,12 @@ where
     <B as ArenaBacking>::Stack<ArenaSlot<P, T>>: SetMaxCapacity,
 {
     fn set_max_capacity(&mut self, max_capacity: usize) -> Result<(), MaxCapacityReductionError> {
-        // If reducing below the logical `self.capacity()`, we may need to pop off free
-        // slots off the end to achieve the ideal, instead of special casing it do this
-        // and always call `canonicalize_freelist` for determinism idealness,
-        // the reduction below capacity case is specifically special anyways by
-        // the documentation of `set_max_capacity`
+        // If reducing below the logical `self.capacity()`, we may need to pop
+        // off free slots off the end to achieve the ideal, instead of special
+        // casing it do this and always call `canonicalize_freelist` for
+        // determinism idealness, the reduction below capacity case is
+        // specifically special anyways by the documentation of
+        // `set_max_capacity`
 
         if self
             .max_capacity()

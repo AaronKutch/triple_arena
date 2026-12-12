@@ -30,18 +30,47 @@ use crate::{
 #[derive(Clone)]
 pub struct SurjectElement<P: Ptr, T> {
     pub t: T,
-    /// we want to have the size of `P::Inx` since we do not need the generation
-    /// counter on the internal indirection
+    /// In the surjection arena, there are two separate domains, one for the
+    /// element arena that keys for `T`s, and another domain for the shared
+    /// value arena. The shared value domain is supposed to be logically private
+    /// and only indirectly observable. The `Ptr`s for each domain both involve
+    /// the `P` generic, but are not to be confused. It is guaranteed by
+    /// invariants that there cannot be more shared values than elements, and
+    /// thus we can reuse `P::Inx` and `ArenaBacking` for the shared arena
+    /// domain, and improve ideal behavior of the whole system acting as a
+    /// single arena with the shared values being abstract.
+    ///
+    /// `SurjectElement` is the value type of the element arena, but this field
+    /// is in the domain of the shared value arena, because it is used to look
+    /// up the shared value associated with each element.
     pub p_shared: PtrNoGen<P>,
 }
 
+// TODO we might make `element_representative` more public as an explicit built
+// in capability
+
 /// Internal shared value for [SurjectArena]
 #[derive(Clone)]
-pub struct SurjectShared<S> {
+pub struct SurjectShared<P: Ptr, S> {
     pub s: S,
-    /// we ultimately need a reference count for efficient unions, and it
-    /// has the bonus of being able to easily query element chain lengths
+    /// For the union function to be efficient, it needs to compare the size of
+    /// the chains without needing to walk them (which would defeat the whole
+    /// purpose of our design of union-find). Also, [SurjectArena::len_surject]
+    /// is `O(1)` with this.
     pub element_count: NonZeroUsize,
+    // I used "representative" because of its inherent arbitrary choice of
+    // something that stands for the entire set, "backref" is a higher level
+    // stricter thing in `starlight` and might collide with certain data
+    // compression terms
+    /// See the docs on [SurjectElement]. Despite being `PtrNoGen<P>`, this
+    /// field is in the domain of the element arena, and is only a `PtrNoGen<P>`
+    /// because we can omit the generation counter. This is just required to
+    /// point to any one of the elements of the surject the shared value is in.
+    ///
+    /// Without this field, `compress_with` would be forced to be `O(N^2)` or we
+    /// would have to make an ugly factored out exception that would only exist
+    /// for `SurjectArena`.
+    pub element_representative: PtrNoGen<P>,
 }
 
 /// A generalization of an `Arena` with three main parameters: a `P: Ptr` type,
@@ -87,12 +116,6 @@ pub struct SurjectShared<S> {
 ///    between [ArenaTrait::capacity] and [SurjectArena::capacity_shared].
 ///    Inserting new surjects within capacity requires both kinds of capacity,
 ///    so be aware not to rely on just [ArenaTrait::capacity] after expanding.
-/// 3. Due to an unfortunate confluence of necessary design choices,
-///    [ArenaTrait::compress_with] for `SurjectArena`s is the only element-wise
-///    method in this crate that has `O(n^2)` complexity. Instead, use
-///    [compress_canonical](SurjectArena::compress_canonical) or
-///    [transfer_canonical_reallocating](SurjectArena::transfer_canonical_reallocating),
-///    which are `O(n)` and improve cache locality as well.
 ///
 /// ```
 /// use triple_arena::{SurjectArena, errors::ChainInsertionError, ptr_struct, traits::ArenaTrait};
@@ -221,7 +244,7 @@ pub struct SurjectArena<
     #[cfg(not(feature = "alloc"))] B: ArenaBacking,
 > {
     pub(crate) elements: ChainArena<P, SurjectElement<P, T>, B>,
-    pub(crate) shared_vals: Arena<PtrNoGen<P>, SurjectShared<S>, B>,
+    pub(crate) shared_vals: Arena<PtrNoGen<P>, SurjectShared<P, S>, B>,
 }
 
 // REF(surject_clear_guard) There are operations that have to break the
@@ -263,17 +286,17 @@ impl<'a, P: Ptr, T, S, B: ArenaBacking> SurjectArenaInsertSurjectEntry<'a, P, T,
     /// Inserts a new surject consisting of the single element `t` and the
     /// shared value `s`
     pub fn insert(self, t: T, s: S) {
+        let entry = self
+            .this
+            .elements
+            .entry_insert(LinkInsertKind::SingleLinkCyclic);
+        let p = entry.ptr();
         let p_shared = self.this.shared_vals.insert(SurjectShared {
             s,
             element_count: NonZeroUsize::new(1).unwrap(),
+            element_representative: PtrNoGen::_from_raw(p.inx(), ()),
         });
-        let p = self
-            .this
-            .elements
-            .insert(LinkInsertKind::SingleLinkCyclic, SurjectElement {
-                t,
-                p_shared,
-            });
+        entry.insert(SurjectElement { t, p_shared });
         // REF(insertion_idempotency)
         if p != self.p {
             unreachable!()
@@ -332,34 +355,53 @@ impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B> {
 
     #[doc(hidden)]
     pub fn _check_surjects(this: &Self) -> Result<(), &'static str> {
-        // there should be exactly one element chain associated with each shared value
-        let mut count =
-            Arena::<PtrNoGen<P>, usize, B>::with_min_capacity(this.shared_vals.capacity())
-                .map_err(|_| "could not allocate the temporary shared value count arena")?;
-        count
-            .clone_from_with(&this.shared_vals, |_, _| 0)
-            .map_err(|_| "could not fill the temporary shared value count arena")?;
-        for element in this.elements.vals() {
-            match count.get_mut(element.p_shared) {
-                Some(len) => *len = len.checked_add(1).unwrap(),
+        // there should be exactly one element chain associated with each shared
+        // value, and there should be a transitive representative element
+        let mut tracker =
+            Arena::<PtrNoGen<P>, (usize, bool), B>::with_min_capacity(this.shared_vals.capacity())
+                .map_err(|_| "could not allocate the tracker arena")?;
+        tracker
+            .clone_from_with(&this.shared_vals, |_, _| (0, false))
+            .map_err(|_| "could not fill the tracker arena")?;
+        for (p, link) in &this.elements {
+            match tracker.get_mut(link.t.p_shared) {
+                Some((len, found_representative)) => {
+                    *len = len.checked_add(1).unwrap();
+                    let r = this
+                        .shared_vals
+                        .get(link.t.p_shared)
+                        .unwrap()
+                        .element_representative;
+                    if r.inx() == p.inx() {
+                        *found_representative = true;
+                    }
+                }
                 None => return Err("element points to nonexistent shared value"),
             }
         }
-        for (p_shared, n) in &count {
-            if this.shared_vals.get(p_shared).unwrap().element_count.get() != *n {
+        for (p_shared, (count, representative)) in &tracker {
+            let shared_val = this.shared_vals.get(p_shared).unwrap();
+            if shared_val.element_count.get() != *count {
                 return Err("element count does not match actual");
+            }
+            if !representative {
+                return Err("`element_representative` does not point to an element in the set");
             }
         }
 
         let mut adv = this.elements.advancer();
         while let Some(p) = adv.advance(&this.elements) {
-            let mut c = *count.get(this.elements.get(p).unwrap().p_shared).unwrap();
+            let mut c = tracker
+                .get(this.elements.get(p).unwrap().p_shared)
+                .unwrap()
+                .0;
             if c != 0 {
-                // upon encountering a nonzero count for the first time, we follow the chain and
-                // count down, and if we reach back to the beginning (verifying cyclic chain)
-                // and reach a count of zero, then we know that the chain encountered all the
-                // needed elements. Subsequent encounters with the rest of the chain is ignored
-                // because the count is zeroed afterwards.
+                // upon encountering a nonzero count for the first time, we
+                // follow the chain and count down, and if we reach back to the
+                // beginning (verifying cyclic chain) and reach a count of zero,
+                // then we know that the chain encountered all the
+                // needed elements. Subsequent encounters with the rest of the
+                // chain is ignored because the count is zeroed afterwards.
                 let mut tmp = p.inx();
                 loop {
                     if c == 0 {
@@ -372,15 +414,17 @@ impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B> {
                     } else {
                         return Err("surject chain is not cyclic");
                     }
-                    // have the test after the match so that we check for single node cyclics
+                    // have the test after the match so that we check for single
+                    // node cyclics
                     if tmp == p.inx() {
                         if c != 0 {
                             return Err("surject chain did not have all elements associated with \
                                         the shared value");
                         }
-                        *count
+                        tracker
                             .get_mut(this.elements.get(p).unwrap().p_shared)
-                            .unwrap() = 0;
+                            .unwrap()
+                            .0 = 0;
                         break;
                     }
                 }
@@ -732,9 +776,9 @@ impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B> {
                 break;
             }
         }
-        // combine chains cheaply, this is why they need to be cyclic because exchanging
-        // two interlinks anywhere between the chains results in a combined single
-        // cyclic chain.
+        // combine chains cheaply, this is why they need to be cyclic because
+        // exchanging two interlinks anywhere between the chains results in a
+        // combined single cyclic chain.
         self.elements.exchange_next(p0, p1).unwrap();
         // it is impossible to overflow this, it would mean that we have already
         // inserted `usize + 1` elements
@@ -759,20 +803,23 @@ impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B> {
     /// The same as [remove_element](SurjectArena::remove_element) except that
     /// the generation is ignored and the existing generation is returned.
     pub fn remove_element_inx(&mut self, p: P::Inx) -> InvalidationResult<(P::Gen, T, Option<S>)> {
-        let ((generation, element), o) = match self.elements.remove_inx(p) {
-            InvalidationResult::Success(element) => (element, false),
-            InvalidationResult::GenerationOverflow(element) => (element, true),
+        let ((generation, link), o) = match self.elements.remove_inx_link_no_gen(p) {
+            InvalidationResult::Success(x) => (x, false),
+            InvalidationResult::GenerationOverflow(x) => (x, true),
             InvalidationResult::InvalidPtr => return InvalidationResult::InvalidPtr,
         };
+        let next = link.next();
+        let element = link.t;
         let p_shared = element.p_shared;
         let t = element.t;
-        let element_count = &mut self
-            .shared_vals
-            .get_inx_mut_unwrap(p_shared.inx())
-            .element_count;
-        let res = if let Some(next) = NonZeroUsize::new(element_count.get() - 1) {
+        let shared = self.shared_vals.get_inx_mut_unwrap(p_shared.inx());
+        let res = if let Some(next_count) = NonZeroUsize::new(shared.element_count.get() - 1) {
             // decrement the element count
-            *element_count = next;
+            shared.element_count = next_count;
+            // check if we removed the representative and need a new one
+            if p == shared.element_representative.inx() {
+                shared.element_representative = PtrNoGen::_from_raw(next.unwrap(), ());
+            }
             (generation, t, None)
         } else {
             // last element, remove the shared value
@@ -819,9 +866,9 @@ impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B> {
     /// This is similar to
     /// [compress_canonical](crate::traits::ChainArenaTrait::compress_canonical),
     /// laying out the elements within the same surject to be contiguous with
-    /// one another, and improving cache locality. Unlike
-    /// [compress_with](ArenaTrait::compress_with), which only compresses the
-    /// elements, this also removes any free slots among the shared values.
+    /// one another, and improving cache locality. Like
+    /// [compress_with](ArenaTrait::compress_with), this also removes any free
+    /// slots among the shared values.
     ///
     /// The shared values are internally laid out canonically as well, such that
     /// their internal indexes are `1..=self.len_shared()` in the same order
@@ -842,20 +889,21 @@ impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B> {
         };
 
         // The surjects are continuous within themselves first and also between
-        // themselves, so there is one well defined order where the `k`th surject has
-        // its shared value at index `k`. We can't look up elements from shared values,
-        // so we do this in three passes with temporarily suspended invariants to
-        // support encoding the permutation in the `p_shared`s of the first `k`
-        // elements.
+        // themselves, so there is one well defined order where the `k`th
+        // surject has its shared value at index `k`. We can't look up elements
+        // from shared values, so we do this in three passes with temporarily
+        // suspended invariants to support encoding the permutation in the
+        // `p_shared`s of the first `k` elements.
 
-        // REF(surject_canonical_perm) the `k`th surject starts at element index `s >=
-        // k`, and every surject has at least one element, so we can write the current
-        // index of its shared value into element `k`, so that in the next pass the
-        // swaps can know what to change, and in the final pass we can recover with the
-        // canonical ordering and surject sizes. This loop works because by the time we
-        // reach element index `s`, we are either doing a no-op with the existing value
-        // (happens for the first surjects that are all of length 1) or clobbering an
-        // element of a surject that has already been saved earlier.
+        // REF(surject_canonical_perm) the `k`th surject starts at element index
+        // `s >= k`, and every surject has at least one element, so we can write
+        // the current index of its shared value into element `k`, so that in
+        // the next pass the swaps can know what to change, and in the final
+        // pass we can recover with the canonical ordering and surject sizes.
+        // This loop works because by the time we reach element index `s`, we
+        // are either doing a no-op with the existing value (happens for the
+        // first surjects that are all of length 1) or clobbering an element of
+        // a surject that has already been saved earlier.
         let mut s = NonZeroUsize::new(1).unwrap();
         for raw_k in nzusize_iter(NonZeroUsize::new(1).unwrap(), Some(len_shared)) {
             let raw_s = from_checked_raw::<P>(s);
@@ -871,13 +919,14 @@ impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B> {
             s = s.checked_add(element_count.get()).unwrap();
         }
 
-        // Canonicalize the shared values. Observe that we are always doing a no-op or
-        // moving an unfinalized slot into a finalized slot, but that during that swap,
-        // an unfinalized slot can be displaced and moved up into unfinalized space
-        // potentially many times. We can't quickly find which synthetic `p_shared` was
-        // pointing to that. The trick here is that we don't care about the `p_shared`
-        // of the finalized slots and can thus reuse them to extend the permutation
-        // encoding into a linked list, where if a `p_shared` points to finalized slots,
+        // Canonicalize the shared values. Observe that we are always doing a
+        // no-op or moving an unfinalized slot into a finalized slot, but that
+        // during that swap, an unfinalized slot can be displaced and moved up
+        // into unfinalized space potentially many times. We can't quickly find
+        // which synthetic `p_shared` was pointing to that. The trick here is
+        // that we don't care about the `p_shared` of the finalized slots and
+        // can thus reuse them to extend the permutation encoding into a linked
+        // list, where if a `p_shared` points to finalized slots,
         // we keep following it until it points to an unfinalized slot.
         for raw_i in nzusize_iter(NonZeroUsize::new(1).unwrap(), Some(len_shared)) {
             let mut raw_j = from_checked_ptr::<PtrNoGen<P>>(
@@ -896,18 +945,21 @@ impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B> {
                 );
             }
             if raw_j != raw_i {
-                // move known unfinalized `slot_j` down to finalized location at `slot_i`
+                // move known unfinalized `slot_j` down to finalized location at
+                // `slot_i`
                 let [slot_i, slot_j] = self
                     .shared_vals
                     .m
                     .get_disjoint_mut([raw_i, raw_j])
                     .unwrap_or_else(|_| unreachable!());
                 mem::swap(slot_i, slot_j);
-                // It happens that the function is correct without this extra step, but doing
-                // this is path compression needed to achieve `O(n)`.
+                // It happens that the function is correct without this extra
+                // step, but doing this is path compression needed to achieve
+                // `O(n)`.
 
-                // in case there was an unfinalized slot moved from `slot_i` to `slot_j`, extend
-                // the linked list to point at where it is at `raw_shared_i`
+                // in case there was an unfinalized slot moved from `slot_i` to
+                // `slot_j`, extend the linked list to point at where it is at
+                // `raw_shared_i`
                 self.elements
                     .get_inx_mut_unwrap(from_checked_raw::<P>(raw_i))
                     .p_shared =
@@ -915,16 +967,21 @@ impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B> {
             }
         }
 
-        // recover, can be done purely from shared values and their element counts
+        // recover, can be done purely from shared values and their element
+        // counts
         let mut s = NonZeroUsize::new(1).unwrap();
         for raw_k in nzusize_iter(NonZeroUsize::new(1).unwrap(), Some(len_shared)) {
             let inx_k = from_checked_raw::<PtrNoGen<P>>(raw_k);
-            let element_count = self.shared_vals.get_inx_unwrap(inx_k).element_count.get();
+            let shared = self.shared_vals.get_inx_mut_unwrap(inx_k);
+            let element_count = shared.element_count.get();
             let p_shared = Ptr::_from_raw(inx_k, ());
-            for _ in 0..element_count {
-                self.elements
-                    .get_inx_mut_unwrap(from_checked_raw::<P>(s))
-                    .p_shared = p_shared;
+            for i in 0..element_count {
+                let p = from_checked_raw::<P>(s);
+                // make the first element the representative
+                if i == 0 {
+                    shared.element_representative = PtrNoGen::_from_raw(p, ());
+                }
+                self.elements.get_inx_mut_unwrap(p).p_shared = p_shared;
                 s = s.checked_add(1).unwrap();
             }
         }
@@ -972,35 +1029,36 @@ impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B> {
     ///     utils::traits::{PtrGen, PtrInx},
     /// };
     ///
-    /// // (This would be a standard function, except there are far too many choices to
-    /// // make on the backing of the recaster arena and how fallibility should be
-    /// // handled)
+    /// // (This would be a standard function, except there are far too many choices
+    /// // to make on the backing of the recaster arena and how fallibility should
+    /// // be handled)
     /// fn compress_canonical_recaster<P: Ptr, T, S>(
     ///     this: &mut SurjectArena<P, T, S, HeapBacking>,
     ///     reset_generation: bool,
     /// ) -> DirectArena<P, P, HeapBacking> {
     ///     let new_generation = if reset_generation {
-    ///         // reset for serialization compactness, only safe if logically old domain `Ptr`s
-    ///         // can be eliminated
+    ///         // reset for serialization compactness, only safe if logically old
+    ///         // domain `Ptr`s can be eliminated
     ///         P::Gen::two()
     ///     } else {
-    ///         // use incremented generation so that all `Ptr`s of the old domain are
-    ///         // invalidated
+    ///         // use incremented generation so that all `Ptr`s of the old domain
+    ///         // are invalidated
     ///         P::Gen::generational_inc(this.generation()).0
     ///     };
-    ///     // This arena will be a recaster in which we create a mapping from the old `Ptr`
-    ///     // domain to the new one. We use a `DirectArena` for this since it will only
-    ///     // be used for this purpose and then discarded.
+    ///     // This arena will be a recaster in which we create a mapping from the
+    ///     // old `Ptr` domain to the new one. We use a `DirectArena` for this
+    ///     // since it will only be used for this purpose and then discarded.
     ///     let mut recaster = DirectArena::<P, P, HeapBacking>::new();
-    ///     // Set all the keys of the mapping, by cloning the `Ptr` validities of the
-    ///     // pre-transfer `this` into the recaster, and putting in invalid placeholders
-    ///     // for the new domain because we do not know them yet.
+    ///     // Set all the keys of the mapping, by cloning the `Ptr` validities of
+    ///     // the pre-transfer `this` into the recaster, and putting in invalid
+    ///     // placeholders for the new domain because we do not know them yet.
     ///     recaster.clone_from_with(this, |_, _| P::invalid()).unwrap();
     ///     let mut replacement = SurjectArena::<P, T, S, HeapBacking>::new();
-    ///     // Transfer and write the new `Ptr`s at the indexes of the corresponding old
-    ///     // `Ptr`s, using the values seen by the closure to complete the mapping of
-    ///     // the old domain to the new domain. Only the elements are keyed items from
-    ///     // the recaster perspective, so the shared values pass straight through.
+    ///     // Transfer and write the new `Ptr`s at the indexes of the corresponding
+    ///     // old `Ptr`s, using the values seen by the closure to complete the
+    ///     // mapping of the old domain to the new domain. Only the elements are
+    ///     // keyed items from the recaster perspective, so the shared values pass
+    ///     // straight through.
     ///     replacement
     ///         .transfer_canonical_reallocating(
     ///             new_generation,
@@ -1105,8 +1163,8 @@ impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B> {
         mut map_element: F0,
         mut map_shared: F1,
     ) -> Result<(), ReallocationError> {
-        // precheck both the elements and the shared values first, can't have atomic
-        // fallibility without it
+        // precheck both the elements and the shared values first, can't have
+        // atomic fallibility without it
 
         let Some(len) = NonZeroUsize::new(source.len()) else {
             // follow what the other path would logically do
@@ -1123,9 +1181,10 @@ impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B> {
             self.reallocate_min_capacity_elements(len.get())?;
         }
 
-        // Guaranteed nonempty at this point. There is no REF(careful_index_checking)
-        // for this one, because `len_shared <= len` and a linear `P::Inx` agrees with
-        // `max_index`, so the check on `len` above has already covered it.
+        // Guaranteed nonempty at this point. There is no
+        // REF(careful_index_checking) for this one, because `len_shared <= len`
+        // and a linear `P::Inx` agrees with `max_index`, so the check on `len`
+        // above has already covered it.
         let len_shared = NonZeroUsize::new(source.len_shared()).unwrap();
         if len_shared.get() > self.capacity_shared() {
             // max capacity is tested here
@@ -1136,9 +1195,10 @@ impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B> {
         self.clear().allow();
         self.set_generation(new_generation);
 
-        // Transfer and canonicalize the elements first. We rely on the canonical
-        // ordering to focus on the surjects one at a time completely, and in order so
-        // that we can map the shared value and its new `Ptr` all in one step
+        // Transfer and canonicalize the elements first. We rely on the
+        // canonical ordering to focus on the surjects one at a time completely,
+        // and in order so that we can map the shared value and its new `Ptr`
+        // all in one step
 
         let mut current_source_p_shared = None;
         let mut mapped_p_shared = PtrNoGen::<P>::invalid();
@@ -1167,6 +1227,7 @@ impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B> {
                     mapped_p_shared = dst.shared_vals.insert(SurjectShared {
                         s: mapped_shared,
                         element_count: shared.element_count,
+                        element_representative: PtrNoGen::_from_raw(p.inx(), ()),
                     });
                 }
 
@@ -1199,8 +1260,8 @@ impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B> {
         mut map_element: F0,
         mut map_shared: F1,
     ) -> Result<(), ReallocationError> {
-        // reserve both capacities ahead of time so that `Arena::clone_from_with` will
-        // not reallocate later
+        // reserve both capacities ahead of time so that
+        // `Arena::clone_from_with` will not reallocate later
         if let Some(p) = source.elements.find_last_inx_ptr() {
             let last = from_checked_ptr::<P>(p.inx());
             if last.get() > self.capacity() {
@@ -1233,6 +1294,7 @@ impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B> {
                 SurjectShared {
                     s,
                     element_count: shared.element_count,
+                    element_representative: shared.element_representative,
                 }
             })?;
         this.cancel();
@@ -1269,7 +1331,7 @@ impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B> {
         &self,
     ) -> (
         &B::Stack<ArenaSlot<P, LinkNoGen<P, SurjectElement<P, T>>>>,
-        &B::Stack<ArenaSlot<PtrNoGen<P>, SurjectShared<S>>>,
+        &B::Stack<ArenaSlot<PtrNoGen<P>, SurjectShared<P, S>>>,
     ) {
         (self.elements.backing(), self.shared_vals.backing())
     }
@@ -1287,9 +1349,10 @@ impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B> {
         &mut self,
     ) -> (
         &mut B::Stack<ArenaSlot<P, LinkNoGen<P, SurjectElement<P, T>>>>,
-        &mut B::Stack<ArenaSlot<PtrNoGen<P>, SurjectShared<S>>>,
+        &mut B::Stack<ArenaSlot<PtrNoGen<P>, SurjectShared<P, S>>>,
     ) {
-        // Safety: called in `unsafe` function with same invariants and added invariants
+        // Safety: called in `unsafe` function with same invariants and added
+        // invariants
         unsafe { (self.elements.backing_mut(), self.shared_vals.backing_mut()) }
     }
 }
@@ -1400,13 +1463,13 @@ impl<P: Ptr, T: Clone, S: Clone, B: ArenaBacking> Clone for SurjectArena<P, T, S
 impl<P: Ptr, T, S, B: ArenaBacking> SetMaxCapacity for SurjectArena<P, T, S, B>
 where
     <B as ArenaBacking>::Stack<ArenaSlot<P, LinkNoGen<P, SurjectElement<P, T>>>>: SetMaxCapacity,
-    <B as ArenaBacking>::Stack<ArenaSlot<PtrNoGen<P>, SurjectShared<S>>>: SetMaxCapacity,
+    <B as ArenaBacking>::Stack<ArenaSlot<PtrNoGen<P>, SurjectShared<P, S>>>: SetMaxCapacity,
 {
     /// This either succeeds in setting both kinds of max capacities, or else
     /// both will be reset to their original values
     fn set_max_capacity(&mut self, max_capacity: usize) -> Result<(), MaxCapacityReductionError> {
-        // the shared values are implicitly limited by the elements, but we may be
-        // increasing beyond the original limits
+        // the shared values are implicitly limited by the elements, but we may
+        // be increasing beyond the original limits
         let old = self.shared_vals.max_capacity();
         self.shared_vals.set_max_capacity(max_capacity)?;
         match self.elements.set_max_capacity(max_capacity) {
@@ -1439,7 +1502,7 @@ where
 
 impl<P: Ptr, T, S, B: ArenaBacking> SurjectArena<P, T, S, B>
 where
-    <B as ArenaBacking>::Stack<ArenaSlot<PtrNoGen<P>, SurjectShared<S>>>: SetMaxCapacity,
+    <B as ArenaBacking>::Stack<ArenaSlot<PtrNoGen<P>, SurjectShared<P, S>>>: SetMaxCapacity,
 {
     /// Follows [SetMaxCapacity::set_max_capacity] for just the shared values,
     /// which is what [capacity_shared](SurjectArena::capacity_shared) and

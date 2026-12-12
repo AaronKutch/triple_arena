@@ -266,18 +266,18 @@ fn count_drops_of_panicking(f: impl FnOnce()) -> usize {
 
 #[test]
 fn stack_panicking_drop_does_not_double_drop() {
-    // A `T::drop` that panics unwinds through `clear`, and the `Drop` impls of the
-    // `MaybeUninit` based stacks call `clear` again. The length must therefore be
-    // zeroed before any drop code runs, or else the already dropped elements get
-    // dropped a second time.
+    // A `T::drop` that panics unwinds through `clear`, and the `Drop` impls of
+    // the `MaybeUninit` based stacks call `clear` again. The length must
+    // therefore be zeroed before any drop code runs, or else the already
+    // dropped elements get dropped a second time.
 
     let mut a = NonZeroInxArray::<PanickyDrop, 4>::new();
     a.push(PanickyDrop(false));
     a.push(PanickyDrop(true));
     a.push(PanickyDrop(false));
     let drops = count_drops_of_panicking(|| a.clear());
-    // all three were dropped exactly once, the two after the panicking one are not
-    // leaked either
+    // all three were dropped exactly once, the two after the panicking one are
+    // not leaked either
     assert_eq!(drops, 3);
     assert_eq!(a.len(), 0);
     assert!(a.is_empty());
@@ -292,7 +292,8 @@ fn stack_panicking_drop_does_not_double_drop() {
     a.push(PanickyDrop(true));
     assert_eq!(count_drops_of_panicking(move || drop(a)), 2);
 
-    // and the same through a whole arena, which is how this is publicly reachable
+    // and the same through a whole arena, which is how this is publicly
+    // reachable
     let mut a = Arena::<Q0, PanickyDrop, StackBacking<4>>::new();
     a.insert(PanickyDrop(false));
     a.insert(PanickyDrop(true));
@@ -343,8 +344,8 @@ fn boxed_slice_zst_and_new() {
     assert!(a.entry_push_within_capacity().is_err());
     assert!(a.pop().is_none());
 
-    // `Vec` reports a capacity of `usize::MAX` for ZSTs, which must not be used as
-    // the number of elements to initialize
+    // `Vec` reports a capacity of `usize::MAX` for ZSTs, which must not be used
+    // as the number of elements to initialize
     let mut a = NonZeroInxBoxedSlice::<()>::with_min_capacity(3).unwrap();
     assert_eq!(a.capacity(), 3);
     assert_eq!(a.max_capacity(), Some(3));
@@ -355,8 +356,8 @@ fn boxed_slice_zst_and_new() {
     assert_eq!(a.len(), 3);
     assert_eq!(a.pop(), Some(()));
 
-    // a ZST can be asked for a capacity that could never be allocated for a sized
-    // type
+    // a ZST can be asked for a capacity that could never be allocated for a
+    // sized type
     let a = NonZeroInxBoxedSlice::<()>::with_min_capacity(usize::MAX).unwrap();
     assert_eq!(a.capacity(), usize::MAX);
     assert_eq!(a.len(), 0);
@@ -385,8 +386,9 @@ fn heap_backing_large_element_growth() {
 
 #[test]
 fn stack_push_entry_inx() {
-    // the documented contract is that `inx` is the `self.len()` immediately after a
-    // successful push, i.e. one more than the length the entry was created at
+    // the documented contract is that `inx` is the `self.len()` immediately
+    // after a successful push, i.e. one more than the length the entry was
+    // created at
     let mut a = NonZeroInxArray::<u8, 4>::new();
     for i in 1..=4 {
         let entry = a.entry_push_within_capacity().unwrap();
@@ -463,8 +465,9 @@ unsafe impl NonZeroInxGenericStack<u8> for FaultyStack {
     }
 
     fn max_capacity(&self) -> Option<usize> {
-        // `None` so that the growth path gets as far as `reallocate_min_capacity`
-        // instead of returning `BeyondMaxCapacity` early
+        // `None` so that the growth path gets as far as
+        // `reallocate_min_capacity` instead of returning `BeyondMaxCapacity`
+        // early
         None
     }
 
@@ -716,11 +719,11 @@ fn arena_clone() {
 
 #[test]
 fn arena_compress_with_panicking_map() {
-    // REF(map_before_moving) an unwinding closure keeps every entry, and the arena
-    // must be left usable and internally consistent
+    // REF(map_before_moving) an unwinding closure keeps every entry, and the
+    // arena must be left usable and internally consistent
 
-    // panicking on the first call, where the entry is compressed in place and so
-    // never leaves its slot
+    // panicking on the first call, where the entry is compressed in place and
+    // so never leaves its slot
     let mut a = arena_with_hole();
     let res = catch_unwind(AssertUnwindSafe(|| {
         let _ = a.compress_with(false, |_, _, _| panic!("map"));
@@ -729,8 +732,8 @@ fn arena_compress_with_panicking_map() {
     assert_eq!(a.len(), 2);
     assert_eq!(Arena::_check_invariants(&a), Ok(()));
 
-    // panicking on the second call, which is the one that would have moved an entry
-    // from a later slot into the hole
+    // panicking on the second call, which is the one that would have moved an
+    // entry from a later slot into the hole
     let mut a = arena_with_hole();
     let mut n = 0;
     let res = catch_unwind(AssertUnwindSafe(|| {
@@ -752,8 +755,8 @@ fn arena_compress_with_panicking_map() {
 
 #[test]
 fn arena_clear_invalidates_through_panicking_drop() {
-    // the generation is incremented before any `T::drop` runs, so that an unwinding
-    // drop still leaves every old `Ptr` invalidated
+    // the generation is incremented before any `T::drop` runs, so that an
+    // unwinding drop still leaves every old `Ptr` invalidated
     let mut a = Arena::<Q0, PanickyDrop, StackBacking<4>>::new();
     let p = a.insert(PanickyDrop(false));
     a.insert(PanickyDrop(true));
@@ -930,8 +933,9 @@ fn clone_from_faulty(source: &FaultyArena) -> Result<(), ReallocationError> {
 
 #[test]
 fn faulty_arena_last_inx_too_big() {
-    // an index that no arena could have inserted at is an allocation error rather
-    // than a panic, because `reallocate_min_capacity` is not reached to report it
+    // an index that no arena could have inserted at is an allocation error
+    // rather than a panic, because `reallocate_min_capacity` is not reached to
+    // report it
     assert_eq!(
         clone_from_faulty(&FaultyArena::new(1 << 64, &[], false)),
         Err(ReallocationError::AllocError)
@@ -953,16 +957,16 @@ fn faulty_arena_advance_out_of_order() {
 #[test]
 #[should_panic]
 fn faulty_arena_gap_beyond_capacity() {
-    // `find_last_inx_ptr` said 1, so only a capacity of 1 was ensured and filling
-    // the gap up to index 6 runs out
+    // `find_last_inx_ptr` said 1, so only a capacity of 1 was ensured and
+    // filling the gap up to index 6 runs out
     let _ = clone_from_faulty(&FaultyArena::new(1, &[6], false));
 }
 
 #[test]
 #[should_panic]
 fn faulty_arena_entry_beyond_capacity() {
-    // the gap filling exactly uses up the capacity, so the entry itself is the one
-    // that does not fit
+    // the gap filling exactly uses up the capacity, so the entry itself is the
+    // one that does not fit
     let _ = clone_from_faulty(&FaultyArena::new(1, &[5], false));
 }
 
@@ -1129,8 +1133,8 @@ fn direct_arena_default_and_indexing() {
 
     let mut a = direct_arena_with_hole();
     assert_eq!(a.len(), 2);
-    // unlike the base arena there is no freelist, and the free slot in the middle
-    // is simply skipped over
+    // unlike the base arena there is no freelist, and the free slot in the
+    // middle is simply skipped over
     assert_eq!(a.backing().len(), 3);
 
     let p = a.find_first_inx_ptr().unwrap();
@@ -1214,8 +1218,8 @@ fn direct_arena_into_iterators() {
 
 #[test]
 fn direct_arena_recast_values() {
-    // `Recast for DirectArena` maps over the values, and propagates the item that
-    // the recaster does not recognize
+    // `Recast for DirectArena` maps over the values, and propagates the item
+    // that the recaster does not recognize
     let q1 = |i: usize| -> Q1 { Ptr::_from_raw(PtrInx::try_from_usize(nz(i)).unwrap(), ()) };
     let mut recaster = DirectArena::<Q1, Q1, StackBacking<4>>::new();
     let old = q1(1);
@@ -1270,11 +1274,11 @@ fn direct_arena_clone() {
 
 #[test]
 fn direct_arena_compress_with_panicking_map() {
-    // REF(map_before_moving) an unwinding closure keeps every entry, and the arena
-    // must be left usable and internally consistent
+    // REF(map_before_moving) an unwinding closure keeps every entry, and the
+    // arena must be left usable and internally consistent
 
-    // panicking on the first call, where the entry is compressed in place and so
-    // never leaves its slot
+    // panicking on the first call, where the entry is compressed in place and
+    // so never leaves its slot
     let mut a = direct_arena_with_hole();
     let res = catch_unwind(AssertUnwindSafe(|| {
         let _ = a.compress_with(false, |_, _, _| panic!("map"));
@@ -1283,8 +1287,8 @@ fn direct_arena_compress_with_panicking_map() {
     assert_eq!(a.len(), 2);
     assert_eq!(DirectArena::_check_invariants(&a), Ok(()));
 
-    // panicking on the second call, which is the one that would have moved an entry
-    // from a later slot into the hole
+    // panicking on the second call, which is the one that would have moved an
+    // entry from a later slot into the hole
     let mut a = direct_arena_with_hole();
     let mut n = 0;
     let res = catch_unwind(AssertUnwindSafe(|| {
@@ -1299,8 +1303,8 @@ fn direct_arena_compress_with_panicking_map() {
     assert_eq!(DirectArena::_check_invariants(&a), Ok(()));
     // the unwind happened before the end slots could be popped
     assert_eq!(a.backing().len(), 3);
-    // and direct insertion into the vacated slot still works, reusing it instead of
-    // pushing again
+    // and direct insertion into the vacated slot still works, reusing it
+    // instead of pushing again
     let p = q0(2);
     a.direct_insert_within_capacity(p).unwrap().insert(5);
     assert_eq!(a[p], 5);
@@ -1347,8 +1351,8 @@ fn direct_arena_clone_from_with_panicking_map() {
     assert_eq!(a.backing().len(), 0);
     assert_eq!(DirectArena::_check_invariants(&a), Ok(()));
 
-    // panicking on the second call, which is after the free slots filling the gap
-    // were already pushed
+    // panicking on the second call, which is after the free slots filling the
+    // gap were already pushed
     let mut a = D8::new();
     let mut n = 0;
     let res = catch_unwind(AssertUnwindSafe(|| {
@@ -1377,8 +1381,8 @@ fn direct_arena_pop_free_end_slots() {
     assert_eq!(a.pop_free_end_slots(usize::MAX), 0);
     assert_eq!(a.backing().len(), 3);
 
-    // removing does not pop, unlike the base arena which has to keep its freelist
-    // reachable
+    // removing does not pop, unlike the base arena which has to keep its
+    // freelist reachable
     a.remove(q0(3)).allow().unwrap();
     assert_eq!(a.backing().len(), 3);
 
@@ -1444,8 +1448,9 @@ fn direct_arena_transfer_reallocating_panicking_map() {
         });
     }));
     assert!(res.is_err());
-    // the entry that `map` was called with is lost, and the rest is split between
-    // the entries that were already transferred and the ones that were not
+    // the entry that `map` was called with is lost, and the rest is split
+    // between the entries that were already transferred and the ones that were
+    // not
     assert_eq!(a.len(), 1);
     assert_eq!(source.len(), 0);
     assert_eq!(DirectArena::_check_invariants(&a), Ok(()));

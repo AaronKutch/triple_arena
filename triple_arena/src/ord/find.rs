@@ -66,13 +66,15 @@ impl<P: Ptr, T: SimpleOrdItem, B: ArenaBacking> SimpleOrdArena<P, T, B> {
                     return Err("broken tree");
                 }
             } else {
-                // should be root, if this passes it implies there is only one common root
+                // should be root, if this passes it implies there is only one
+                // common root
                 if p.inx() != this.root {
                     return Err("more than one root node");
                 }
             }
             if let Some(p_tree0) = node.p_tree0 {
-                // prevent some unbalanced cases that the rank checks would not catch
+                // prevent some unbalanced cases that the rank checks would not
+                // catch
                 if Some(p_tree0) == node.p_tree1 {
                     return Err("`p_tree0` and `p_tree1` are the same");
                 }
@@ -123,12 +125,12 @@ impl<P: Ptr, T: SimpleOrdItem, B: ArenaBacking> SimpleOrdArena<P, T, B> {
                 return Err("leaf node is not rank 1");
             }
         }
-        // Check that the in-order traversal of the tree is exactly the chain order.
-        // The checks above only see that the tree is consistently linked with valid
-        // ranks, and not that the nodes are in the positions that make the `find_*`
-        // functions work. Note that the rank checks above guarantee that ranks
-        // strictly decrease from parent to child, so this cannot loop forever no
-        // matter how the tree is corrupted.
+        // Check that the in-order traversal of the tree is exactly the chain
+        // order. The checks above only see that the tree is consistently linked
+        // with valid ranks, and not that the nodes are in the positions that
+        // make the `find_*` functions work. Note that the rank checks above
+        // guarantee that ranks strictly decrease from parent to child, so this
+        // cannot loop forever no matter how the tree is corrupted.
 
         // descend to the first node
         let mut p_tree = this.root;
@@ -151,10 +153,11 @@ impl<P: Ptr, T: SimpleOrdItem, B: ArenaBacking> SimpleOrdArena<P, T, B> {
                 // ascend for as long as we are a subtree 1 child
                 loop {
                     let Some(p_back) = this.a.get_inx_unwrap(p_tree).p_back else {
-                        // The whole traversal is finished. Note that `p_chain` must be
-                        // `None` here: the checks above imply that every entry is
-                        // reachable from the root, so the traversal visits exactly
-                        // `count` nodes and it matched the chain at every one of them.
+                        // The whole traversal is finished. Note that `p_chain`
+                        // must be `None` here: the checks above imply that
+                        // every entry is reachable from the root, so the
+                        // traversal visits exactly `count` nodes and it matched
+                        // the chain at every one of them.
                         return Ok(());
                     };
                     let ascended0 = this.a.get_inx_unwrap(p_back).p_tree0 == Some(p_tree);
@@ -196,10 +199,11 @@ impl<P: Ptr, T: SimpleOrdItem, B: ArenaBacking> SimpleOrdArena<P, T, B> {
         if !self.a.contains(p_init) {
             return self.find_key(k);
         }
-        // we settled on the model of trying `num` linear comparisons, because any kind
-        // of search starting from the leaves of the tree runs into the problem that
-        // constant numbers of distance can leave the target on the other side of the
-        // tree, and the search time becomes twice the normal search time in many cases.
+        // we settled on the model of trying `num` linear comparisons, because
+        // any kind of search starting from the leaves of the tree runs into the
+        // problem that constant numbers of distance can leave the target on the
+        // other side of the tree, and the search time becomes twice the normal
+        // search time in many cases.
         let mut p = p_init.inx();
         let mut direction = None;
         for _ in 0..num {
